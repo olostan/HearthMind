@@ -20,7 +20,7 @@ Real-time processing is not required.
 ## 2. Suggested host responsibilities
 
 The first host may run:
-- PostgreSQL;
+- the SQLite database file (embedded; no database service);
 - API/core;
 - ingestion;
 - scheduler;
@@ -105,7 +105,7 @@ Default:
 ## 10. Backups
 
 At minimum:
-- PostgreSQL backup;
+- SQLite online backup (never a copy of a live database file);
 - configuration/policy backup;
 - identity enrollment metadata backup if desired.
 

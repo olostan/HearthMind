@@ -24,7 +24,7 @@ Candidates may include:
 Avoid heavy ORM semantics that obscure transactions or migrations.
 
 ### Q3 — Migration tool
-Choose a boring, well-supported tool compatible with Go/PostgreSQL and CI.
+Choose a boring, well-supported tool compatible with Go/SQLite and CI. The database itself is settled by owner direction (SQLite, [ADR-0002](adr/0002-languages-and-process-architecture.md)).
 
 ### Q4 — Evidence addressing
 Choose between:

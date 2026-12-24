@@ -25,7 +25,7 @@ Protocols: [EVIDENCE_LIFECYCLE.md](../contracts/EVIDENCE_LIFECYCLE.md). Access a
 - The library is an export boundary that bypasses application roles. Nothing is shared by default; the operator grants read-only access per camera and data class. Readers never write into the library.
 
 ### Volumes
-`hot` (NVMe: database, derived files, recent originals) and `archive` (HDD). A mover records intent, copies, verifies the hash, switches the database locator, waits for reader safety, then removes the source; every step is resumable. A missing volume makes assets `unavailable`, not lost.
+`hot` (NVMe: the SQLite database file and WAL, derived files, recent originals) and `archive` (HDD). A mover records intent, copies, verifies the hash, switches the database locator, waits for reader safety, then removes the source; every step is resumable. A missing volume makes assets `unavailable`, not lost.
 
 ### Retention
 - Policies per camera and data class. Default until the owner changes it: keep everything, warn at 80 %, stop downloading only when space is critically low and raise an alert.

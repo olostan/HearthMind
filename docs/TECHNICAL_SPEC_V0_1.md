@@ -52,8 +52,8 @@ Responsibilities:
 - create tracks;
 - emit structured observations.
 
-### PostgreSQL
-Required tables/entities:
+### Database (SQLite)
+Embedded in the core service (owner direction, [ADR-0002](adr/0002-languages-and-process-architecture.md)). Required tables/entities:
 - households;
 - cameras;
 - media_assets;
@@ -201,7 +201,7 @@ Unauthenticated remote access to household evidence/timeline data is out of scop
 ## 11. Configuration
 
 Config should include:
-- database DSN via secret/env;
+- database file path;
 - evidence root;
 - derived cache root;
 - detector model;
@@ -278,6 +278,6 @@ Explicitly deferred:
 - audio understanding;
 - world-model beliefs;
 - natural-language search;
-- pgvector;
+- vector search;
 - distributed workers;
 - LoRA.

@@ -6,7 +6,7 @@
 
 ## Context
 
-`TECHNICAL_SPEC_V0_1.md` defines manual import, detection and a single-camera timeline, and defers Ring automation, VLM, audio, search, `pgvector`, fusion and beliefs. The owner wants one release containing timeline, search, chat, identity, cross-camera episodes, routines and food/supplies.
+`TECHNICAL_SPEC_V0_1.md` defines manual import, detection and a single-camera timeline, and defers Ring automation, VLM, audio, search, vector search, fusion and beliefs. The owner wants one release containing timeline, search, chat, identity, cross-camera episodes, routines and food/supplies.
 
 ## Considered options
 
@@ -15,7 +15,7 @@
 
 ## Decision
 
-Release 1 is defined by [IMPLEMENTATION_PLAN.md](../IMPLEMENTATION_PLAN.md). The v0.1 spec remains the specification for checkpoints C1–C2; its "Deferred" list no longer limits Release 1. `pgvector` is introduced. Where this ADR, once accepted, conflicts with the v0.1 spec or roadmap ordering, this ADR wins. Distributed workers, LoRA training, plugin SDK, MCP and Home Assistant stay out.
+Release 1 is defined by [IMPLEMENTATION_PLAN.md](../IMPLEMENTATION_PLAN.md). The v0.1 spec remains the specification for checkpoints C1–C2; its "Deferred" list no longer limits Release 1. Vector search is introduced on SQLite ([ADR-0002](0002-languages-and-process-architecture.md)). Where this ADR, once accepted, conflicts with the v0.1 spec or roadmap ordering, this ADR wins. Distributed workers, LoRA training, plugin SDK, MCP and Home Assistant stay out.
 
 Checkpoints C0–C8 are dependency-gated as described in the plan. A capability that depends on a later checkpoint is reported as unsupported, not simulated. Privacy, retention, backup, recovery and deletion controls arrive with the first stage that needs them, not in C8. R1 is complete only when the declared capability gates pass or the owner explicitly revises scope. A camera-only supply inventory is not a promised result.
 

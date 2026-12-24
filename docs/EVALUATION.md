@@ -26,6 +26,8 @@ Do not commit private household data to the public repository.
 
 The repository may contain synthetic fixtures and annotation schemas.
 
+The persistence layer has its own [validation gate](adr/0002-languages-and-process-architecture.md#database-sqlite-owner-direction-2026-12-24): concurrent load and failure tests with p95/p99 latency, backlog age and WAL behaviour.
+
 ## 3. Perception metrics
 
 Depending on processor:

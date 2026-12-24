@@ -26,6 +26,8 @@
 - [Semantic revisions](contracts/SEMANTIC_REVISIONS.md)
 - [Observability and Ask](contracts/OBSERVABILITY_AND_ASK.md)
 
+Database: SQLite only, by owner direction ([ADR-0002](adr/0002-languages-and-process-architecture.md#database-sqlite-owner-direction-2026-12-24)). PostgreSQL wording in earlier revisions is replaced; authority order and invariants are unchanged.
+
 Pending owner decisions: [PRODUCT_DECISIONS.md](PRODUCT_DECISIONS.md#pending-owner-decisions). Until the ADRs are accepted, the older documents remain authoritative.
 
 ## Semantics and contracts

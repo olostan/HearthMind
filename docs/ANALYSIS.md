@@ -7,7 +7,7 @@ Date: 2026-12-24. Scope: the whole repository (documentation only; there is no c
 - **Semantic separation** (Evidence → Observation → Episode → Belief → Pattern → Insight) is the best asset of the project. It is what an "LLM looks at my cameras" product lacks.
 - Invariants are concrete and testable: provenance, revisions, idempotency, privacy before dispatch.
 - Honest uncertainty: unknown identity is valid, no invented quantities.
-- Infrastructure restraint: one box, PostgreSQL, no brokers.
+- Infrastructure restraint: one box, one database, no brokers.
 - Evaluation is planned before models are chosen.
 
 ## 2. Gaps and tensions
@@ -22,7 +22,7 @@ Date: 2026-12-24. Scope: the whole repository (documentation only; there is no c
 | G6 | VLM prose has no home in the domain model (v0.1 bans it from observations) | It would drift into the fact tables | New derived artifact `ClipDescription`, never an input to beliefs without structured extraction and provenance |
 | G7 | User statements ("we are out of milk", receipt photo) are not Evidence types | Food cannot work from cameras alone | `UserNote` and `Receipt` evidence |
 | G8 | Lease-based jobs have no **fencing token** | A stalled worker can overwrite a newer attempt | ADR-0003 |
-| G9 | Ukrainian is not considered anywhere. PostgreSQL ships no Ukrainian stemmer | Keyword search would be weak | Multilingual dense retrieval + trigram; entity aliases including inflected forms |
+| G9 | Ukrainian is not considered anywhere. SQLite FTS5 ships no Ukrainian stemmer | Keyword search would be weak | Multilingual dense retrieval + trigram; entity aliases including inflected forms |
 | G10 | No audio/recording consent model; children are subjects but not users | Social and possibly legal risk | Per-camera audio/identity switches, default off |
 | G11 | Authentication (Q7) is open, but mobile access is now required | Blocks any real use | Local accounts + VPN from the first checkpoint |
 | G12 | Backup of a single HDD holding years of family memory is unspecified | One disk failure loses evidence | Database and enrolment backups off the disk; restore drill is a release gate |
@@ -64,7 +64,7 @@ Other projects (for example [DeepCamera](https://github.com/SharpAI/DeepCamera))
 | RF-DETR (base), D-FINE, RT-DETR have Apache-2.0 code; Ultralytics YOLO is AGPL-3.0; some weights differ | secondary sources | Medium; check each checkpoint |
 | InsightFace pretrained recognition packs are non-commercial; AuraFace is Apache-2.0 | [InsightFace licensing](https://www.insightface.ai/solutions/face-recognition-licensing), [AuraFace](https://huggingface.co/fal/AuraFace-v1) | Medium-high |
 | BGE-M3 and Whisper large-v3-turbo are MIT; neither model card names Ukrainian explicitly | Hugging Face cards | Licence high; **Ukrainian quality must be measured** |
-| PostgreSQL has no built-in Ukrainian Snowball stemmer | [docs](https://www.postgresql.org/docs/current/textsearch-dictionaries.html) | High |
+| SQLite FTS5 has no built-in Ukrainian stemmer (only English Porter) | [docs](https://sqlite.org/fts5.html) | High |
 | iOS delivers Web Push only to Home Screen web apps | [Apple](https://developer.apple.com/documentation/usernotifications/sending-web-push-notifications-in-web-apps-and-browsers) | High |
 
 ## 5. Honest feasibility

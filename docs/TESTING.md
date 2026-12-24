@@ -14,7 +14,7 @@ For:
 
 ### Integration tests
 For:
-- PostgreSQL;
+- SQLite (real database files, WAL mode);
 - evidence filesystem;
 - worker job lifecycle;
 - crash/retry behavior;

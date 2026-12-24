@@ -158,6 +158,8 @@ The first useful deployment must run on approximately:
 
 *Proposed Release 1 profile:* this remains the CPU/degraded baseline (archive, timeline, structured and lexical search, corrections). A two-12-GB-GPU host is an additional performance profile ([plan](IMPLEMENTATION_PLAN.md)), not a replacement of this requirement.
 
+*Owner direction:* persistence is embedded SQLite on local SSD/NVMe; no database server is required ([ADR-0002](adr/0002-languages-and-process-architecture.md)).
+
 ### NFR-6 Graceful degradation
 Unavailable high-level models must not prevent ingestion, evidence retention, tracking, and later retry.
 

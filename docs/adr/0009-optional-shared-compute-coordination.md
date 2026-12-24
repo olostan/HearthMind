@@ -71,6 +71,8 @@ Chat shows "waiting for the GPU: busy with *owner*, estimated *N* min". Search, 
 **Positive:** coexists with other projects; dedicated hosts need nothing extra.
 **Negative:** chat latency and backlog depend on other tenants, and priority cannot interrupt them. Programs that ignore leases can still cause out-of-memory errors (classed `resource`, retried).
 
+The coordinator changes nothing about persistence: only `hearthd` opens the SQLite database, and no transaction is held while acquiring or using a lease.
+
 ## Invariant impact
 I-10, I-11, I-12.
 

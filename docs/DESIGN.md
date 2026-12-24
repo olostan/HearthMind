@@ -248,7 +248,7 @@ Training pipeline:
 Initial:
 ```text
 single home core
-  ├─ PostgreSQL
+  ├─ SQLite (embedded)
   ├─ evidence storage
   ├─ scheduler
   ├─ perception

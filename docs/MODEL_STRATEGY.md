@@ -13,6 +13,8 @@ HearthMind must continue to function when:
 - a cloud provider is disabled;
 - hardware capabilities change.
 
+Embeddings are stored in SQLite as versioned BLOBs tagged with model, generation, dimension, metric and normalisation; incompatible vectors are never compared ([ADR-0002](adr/0002-languages-and-process-architecture.md)).
+
 ## 2. Model classes
 
 Potential model classes include:

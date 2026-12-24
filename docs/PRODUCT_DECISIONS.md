@@ -21,12 +21,13 @@ These are product inputs to [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Ar
 | D12 | Languages | Supported locales include **English and Ukrainian** (UI, chat, speech) | Multilingual models; Ukrainian evaluation set required |
 | D13 | Deployment | A maintained setup script now; Docker may be added later | [ADR-0008](adr/0008-native-deployment.md) |
 | D14 | Shared host | Other projects use the GPUs and `llama.cpp`; integrate optionally with `resource-leased` | [ADR-0009](adr/0009-optional-shared-compute-coordination.md), NFR-16 |
+| D15 | Database | **SQLite as the only database backend** (supersedes the PostgreSQL proposal) | [ADR-0002](adr/0002-languages-and-process-architecture.md), validation gate |
 
 Details of a particular home (hardware, cameras, disks) do not belong in this public repository. Keep them in the git-ignored `HOUSEHOLD.local.md`.
 
 ## Architectural recommendations (proposed, not owner decisions)
 
-Contracts in [contracts/](contracts/) and ADRs 0002–0009 record recommendations from the architecture review. D1–D14 are the owner's decisions and are unchanged.
+Contracts in [contracts/](contracts/) and ADRs 0002–0009 record recommendations from the architecture review. D1–D15 are the owner's decisions.
 
 ## Pending owner decisions
 

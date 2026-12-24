@@ -10,10 +10,11 @@ A **job lease** fences persistence. A **compute lease** (`resource-leased`) is c
 
 States: `PENDING` (optionally with `blocked_reason`, `not_before`), `RUNNING`, `SUCCEEDED`, `PERMANENT_FAILURE`, `CANCELLED`. A retryable failure returns to `PENDING` after backoff.
 
-- Claim atomically using database time, capability filter, priority with age fairness; each claim increments `lease_generation`.
+- Claim atomically in one `BEGIN IMMEDIATE` transaction on the single writer, using the core's clock read inside it, capability filter, priority with age fairness; each claim increments `lease_generation`.
 - Heartbeat, complete and fail verify worker identity, generation, state and unexpired lease in one transaction. Completion also verifies input revisions, current policy, result schema and staged artifacts. Cancellation bumps the generation.
 - Idempotency key: canonical serialisation of processor and semantic version, exact input revisions, effective config and policy hash, model artifact revision, prompt version, and reprocessing generation; then hashed. Retrying is the same key; deliberate reprocessing is a new generation.
 - Completion inserts outputs and provenance, publishes references, completes the job, and inserts follow-on jobs and outbox events in one transaction. A repeated identical completion returns the stored receipt; a conflicting one is rejected. SQL plus files is not claimed to be atomic.
+- Expiry requeue checks generation, state, deadline and policy revision. `SQLITE_BUSY` is bounded contention, never an attempt or a failure. No transaction spans a network call, inference or media IO; signals follow commit.
 - Blocked capability or resource consumes no attempt. Error classes: `transient`, `resource`, `bad_input`, `bug`; bounded backoff, then visible permanent failure that does not poison lower layers.
 - Metrics: queue depth and age by stage and blocked reason, throughput, attempts, lease losses, resource wait.
 

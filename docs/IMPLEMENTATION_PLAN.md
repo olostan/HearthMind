@@ -25,8 +25,8 @@ On the reference box, adults can, in English or Ukrainian, from desktop or phone
  │ REST + SSE │ auth │ chat orchestrator │ model gateway │ web assets    │
  └───┬───────────────┬──────────────────────┬───────────────────┬───────┘
      │               │ job protocol         │                   │
- PostgreSQL     python workers         llama.cpp server    evidence volumes
- +pgvector      perception (GPU1)      VLM + chat (GPU0)   hot NVMe / archive HDD
+  SQLite        python workers         llama.cpp server    evidence volumes
+  +FTS5          perception (GPU1)      VLM + chat (GPU0)   hot NVMe / archive HDD
                 identity, speech,                          library + manifest
                 embeddings                                        │
                                                         other local apps (read-only)
@@ -63,6 +63,8 @@ Additions to [DOMAIN_MODEL.md](DOMAIN_MODEL.md) are marked ★.
 | Cognition | patterns, insights |
 | Search | search_documents★ (text + vector + source revision), image_embeddings |
 | Control | corrections, users, sessions, policies, audit_log, outbox_events, chat_sessions, chat_messages, push_subscriptions |
+
+The only database is SQLite ([ADR-0002](adr/0002-languages-and-process-architecture.md)); its path is configuration. Vectors are versioned BLOBs; text search is FTS5.
 
 Rules: revisions are rows, never updates in place; "current" is a view. Vectors record model revision so re-embedding is a new generation. `search_documents` and `beliefs` are projections and can be dropped and rebuilt.
 
@@ -154,13 +156,14 @@ After the C1 job protocol is stable, web, perception and chat work can proceed i
 | **0.2** | Lease client spike (before any shared-GPU run); bench on authorised clips: decode, detector, tracker, VLM temporal correctness, speech (uk/en), embeddings, reload and lease wait | Written results with exact model identities; thresholds set before tuning |
 | **0.3** | Measure volume, codecs, night quality, what cameras see | A1–A3 confirmed or corrected |
 | **0.4** | Toolchain, CI, setup script and units, schema generation | Clean install, safe re-run, health checks |
-| **1.1** | Migrations | Up/down on empty and snapshot database |
+| **1.1** | SQLite schema and migrations, connection policy | Up/down on empty and snapshot database; pragmas and FTS5 verified at start-up |
 | **1.2** | Staged ingest, library, sidecars, manifest, C0 import | Re-ingest creates nothing; counts and hashes match |
 | **1.3** | Job queue, fencing, staged artifacts, clients | Crash and fencing tests |
 | **1.4** | Accounts (Argon2id), sessions, CSRF, roles, worker tokens, audit; HTTPS over VPN | No unauthenticated data route |
 | **1.5** | Coverage records and source health; policy engine | Outage gives a gap and alert; deny-by-default tests |
 | **1.6** | Compute coordinator `none` and `resource-leased`; needed before shared-host GPU deployment | [JOB_AND_COMPUTE](contracts/JOB_AND_COMPUTE.md) §5 |
-| **1.7** | Backup and first restore drill; deletion ledger | Restore verified on a clean database and volume |
+| **1.7** | Online backup and first restore drill; deletion ledger | Integrity-checked restore to a clean installation |
+| **1.8** | SQLite load and failure validation ([gate](adr/0002-languages-and-process-architecture.md#database-sqlite-owner-direction-2026-12-24)), repeated once search and projections exist | Report with latency, backlog and WAL figures against stated targets |
 | **2.1** | Perception: detect, track, attention windows | Golden-corpus baseline |
 | **2.2** | Proxies, authorised range serving, player at timestamp | Plays on phone and desktop |
 | **2.3** | PWA shell, Timeline, System, SSE | New clip appears without reload |
@@ -201,6 +204,7 @@ Policy/configuration authority and pause semantics: [POLICY_AND_DELETION](contra
 - **Benchmarks:** each stage end to end on the actual hardware, in dedicated, shared and degraded profiles: decode and detector rate, adaptive windows, VLM prompt limits, speech, embeddings, memory, reload and lease wait, lag versus arrival rate.
 - **Registry:** exact model and weight checksum, quantisation, modalities, tokenizer/embedding dimension and normalisation, prompt version, licence, runtime. Compare upgrades side by side; never change stored vectors or authority silently. ADR-0007 picks remain candidates.
 - **Semantic metrics:** attribution correctness, unsupported-assertion rate, temporal ordering, calibrated abstention and answerable coverage, bilingual quality, per-person/pet-class false accept/reject and unknown, cross-camera false merge/split, contradiction and staleness, correction propagation, false anomalies, insight noise.
+- **Database gate:** the [SQLite validation gate](adr/0002-languages-and-process-architecture.md#database-sqlite-owner-direction-2026-12-24) must pass before the choice is called validated, and again at C8.
 - **Zero-tolerance:** privacy, security, deletion and corruption invariants are pass/fail, not averages.
 - Numeric targets are set after C0 measurements and before optimising against the held-out set, with owner confirmation.
 - **Release gate:** 30 days unattended; no unexplained differences against enumerated provider recordings; no lost or duplicated evidence; backlog age within the objective for the available lease share; every factual statement supported or marked unknown; identity error rates within limits; restore drill passed; denied data never crosses a boundary.

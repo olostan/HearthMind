@@ -39,7 +39,7 @@ Adapter ledger states per occurrence:
 
 Camera names and provider IDs are never used as filesystem paths without sanitising.
 
-The ledger exists before the Go core does. C1 imports the C0 spool/archive idempotently and verifies counts and hashes before anything is removed.
+The ledger is the adapter's own local file; the adapter never opens the core database. It exists before the Go core does. C1 imports the C0 spool/archive idempotently and verifies counts and hashes before anything is removed.
 
 ## 3. Discovery and reconciliation
 

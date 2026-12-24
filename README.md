@@ -140,7 +140,7 @@ The current design preference is:
 
 - **Go** for core API, scheduler, durable domain logic, world-model projection, ingestion coordination, and storage.
 - **Python** for CV/ML workers, VLM adapters, face recognition, audio processing, evaluation, and training.
-- **PostgreSQL** as the initial system of record and durable work queue.
+- **SQLite** (embedded) as the system of record and durable work queue.
 - **Filesystem/object-style local storage** for immutable video/audio evidence.
 - **Docker Compose** for the first single-box deployment.
 - **TypeScript** for the family-facing web application.

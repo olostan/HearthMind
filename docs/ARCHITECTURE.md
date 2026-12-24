@@ -33,7 +33,7 @@ Job Scheduler          │
     └─ Cognition       │
     │                  │
     ▼                  │
-PostgreSQL ◄───────────┘
+SQLite ◄───────────────┘
     │
     ├─ API
     ├─ Search
@@ -67,8 +67,8 @@ Own:
 
 Workers do not own authoritative household state.
 
-### PostgreSQL
-Initial system of record for:
+### SQLite
+Embedded in the core, which alone opens it (owner direction, [ADR-0002](adr/0002-languages-and-process-architecture.md)). Initial system of record for:
 - source metadata;
 - processing jobs;
 - observations;
@@ -80,7 +80,7 @@ Initial system of record for:
 - search metadata;
 - audit records.
 
-PostgreSQL may also serve as the initial durable queue.
+SQLite also serves as the initial durable queue.
 
 ### Evidence store
 Local filesystem initially, with object-storage semantics:
@@ -209,11 +209,11 @@ This same gateway concept should govern future off-box workers, not only cloud A
 
 ## 9. Search architecture
 
-v0.1 should prefer PostgreSQL:
+v0.1 uses SQLite:
 - indexed relational/time filters;
-- full text;
-- JSONB where appropriate;
-- pgvector if/when semantic search is introduced.
+- FTS5 full text;
+- JSON columns where appropriate;
+- versioned embedding BLOBs if/when semantic search is introduced.
 
 Do not add a standalone vector database without measured need.
 
@@ -264,7 +264,6 @@ Never delete source evidence merely because processing succeeded.
 Initial Docker Compose stack may contain:
 - hearth-core;
 - hearth-worker;
-- postgres;
 - model-server;
 - web.
 

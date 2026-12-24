@@ -20,17 +20,17 @@ Native services, installed and upgraded by one script. Container images may be a
 The script must:
 - be safe to re-run (install, repair and upgrade are the same command);
 - target one stated distribution release (first: Ubuntu 26.04 LTS) and refuse others clearly;
-- install pinned versions: PostgreSQL with `pgvector`, `hearthd`, Python environments from a `uv` lock file, `llama.cpp`, and models verified by checksum;
+- install pinned versions: `hearthd` (which embeds SQLite; no database service is installed), Python environments from a `uv` lock file, `llama.cpp`, and models verified by checksum;
 - check the GPU driver rather than replace it;
 - in shared-host mode ([ADR-0009](0009-optional-shared-compute-coordination.md)), leave an existing model server and lease daemon untouched;
 - create per-service users, directories, permissions and unit files;
-- back up the database before migrations;
+- take a verified online backup of the database before migrations;
 - support a dry run, and never delete evidence;
 - never overwrite policies or settings stored in the database when re-run; report differences from YAML;
 - set up the archiver, its secrets, private spool and status command first, so C0 can run before the full system;
 - support CPU-only and dedicated hosts; GPU and coordinator steps are conditional.
 
-Isolation comes from unit settings: separate users, `ProtectSystem=strict`, explicit `ReadWritePaths`, `NoNewPrivileges`, memory limits, and `IPAddressDeny=any` with `IPAddressAllow=localhost` for workers, the model server and PostgreSQL. A model download is a setup step, not something a running service does. Localhost is not by itself a trust boundary: services authenticate and the model server does not log household content.
+Isolation comes from unit settings: separate users, `ProtectSystem=strict`, explicit `ReadWritePaths`, `NoNewPrivileges`, memory limits, and `IPAddressDeny=any` with `IPAddressAllow=localhost` for workers and the model server. A model download is a setup step, not something a running service does. Localhost is not by itself a trust boundary: services authenticate and the model server does not log household content.
 
 `ring-adapter` has unrestricted outbound access: its cloud endpoints cannot be listed reliably by address. Restricting it by domain would need a filtering proxy, which is deferred.
 

@@ -51,7 +51,7 @@ Cloud: text chat only, explicitly granted, off by default, with allow-listed pay
 | **Remove training/eval data** | derived examples and adapters removed where feasible; residue disclosed |
 | **Disable future processing** | scope-only change, independent of history |
 
-Protocol: record a durable intent with opaque IDs, scope and version → deny logically at once → clean physically and idempotently → rebuild or invalidate dependants → mark complete. Audit records keep no forgotten content. Old revisions are not an access path. The revocation/deletion ledger is replayed before a restored backup serves or reprocesses anything, and blocks re-download of erased event IDs. Backup expiry and external copies are documented limits.
+Protocol: record a durable intent with opaque IDs, scope and version → deny logically at once → clean physically and idempotently → rebuild or invalidate dependants → mark complete. Audit records keep no forgotten content. Old revisions are not an access path. The revocation/deletion ledger is replayed before a restored backup serves or reprocesses anything, and blocks re-download of erased event IDs. Deleted rows must also leave the FTS and vector indexes, and free pages and WAL content must not retain them (`secure_delete`, checkpoint). Backup expiry and external copies are documented limits.
 
 I-1 forbids mutating evidence, not authorised deletion. I-9 replay applies to evidence that still legitimately exists, subject to documented model nondeterminism.
 

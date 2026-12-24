@@ -22,7 +22,7 @@ Establish the authoritative core that later intelligence layers can trust.
 
 Deliver:
 - repository/docs;
-- PostgreSQL schema;
+- SQLite schema;
 - migrations;
 - evidence storage;
 - operator-visible storage/retention controls or documented manual retention procedure;
