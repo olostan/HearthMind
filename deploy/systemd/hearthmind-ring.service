@@ -1,0 +1,26 @@
+[Unit]
+Description=HearthMind Ring source adapter
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=hm-ring
+SupplementaryGroups=hm-spool
+ExecStart=/usr/local/lib/hearthmind/venv-ring/bin/hm-ring --config /etc/hearthmind/ring.toml run
+UMask=0007
+ReadWritePaths=/var/lib/hearthmind-ring /var/lib/hearthmind-spool
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

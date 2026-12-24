@@ -1,0 +1,3 @@
+spool_dir = "/var/lib/hearthmind-spool"
+state_dir = "/var/lib/hearthmind-ring"
+cameras = []          # Ring camera ids; EMPTY downloads NOTHING
