@@ -206,7 +206,7 @@ Parallel tracks once 1.3 is stable: web, perception, chat. C4 does not block C5 
 ## 9. Quality
 
 - **Golden corpus** outside Git: start labelling in C0 from real clips; corrections made in the UI can be exported into it. Include night, rain, multiple people, similar pets, Ukrainian and English speech, and about 50 bilingual questions with expected evidence.
-- **Tests:** domain unit tests; PostgreSQL integration tests with real containers; worker crash injection; contract tests between Go, Python and TypeScript; browser end-to-end on phone and desktop sizes; privacy tests.
+- **Tests:** domain unit tests; integration tests against a real PostgreSQL instance; worker crash injection; contract tests between Go, Python and TypeScript; browser end-to-end on phone and desktop sizes; privacy tests.
 - **Release gate:** 30 days unattended; no lost or duplicated clips; backlog drains daily; every chat statement cited or marked unknown; identity false-accept within limit; restore drill passed; denied data never reaches cloud adapters.
 
 Numeric targets are set after C0 measurements; inventing them now would be false precision.
@@ -230,4 +230,4 @@ Health checks and systemd restart policies; bounded memory per service; GPU out-
 
 ## 12. Next step
 
-Accept or amend ADRs 0002–0008, then start WP 0.1.
+Accept or amend ADRs 0002–0009, then start WP 0.1.
