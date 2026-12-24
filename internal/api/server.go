@@ -507,7 +507,17 @@ func (s *Server) Handler() http.Handler {
 		return map[string]string{"id": nid}, err
 	})
 	h("GET /api/v1/supplies", func(_ http.ResponseWriter, r *http.Request, _ session) (any, error) {
-		return list(c.Supplies(ctx(r)))
+		items, err := c.Supplies(ctx(r))
+		if s.lang(r) == "uk" {
+			for i := range items {
+				items[i].Explanation = map[string]string{
+					"likely_low":       "повідомляли, що закінчилося; пізнішої покупки не записано",
+					"likely_available": "недавно записано покупку; витрачання не спостерігається",
+					"unknown":          "куплено давно; витрачання не спостерігається",
+				}[items[i].Status]
+			}
+		}
+		return list(items, err)
 	})
 
 	h("GET /api/v1/privacy", func(_ http.ResponseWriter, r *http.Request, _ session) (any, error) {

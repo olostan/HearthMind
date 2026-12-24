@@ -72,7 +72,7 @@ receives jobs for that revision.
 
 ## 3. Processor results
 
-`probe@1` — artifacts `thumbnail.jpg`, `proxy.mp4` (only when the source is not browser-playable):
+`probe@1` — artifacts `thumbnail.jpg`, `proxy.mp4` (when the source is not browser-playable, and ALWAYS when `params.masks` is non-empty):
 ```json
 {"duration_ms":12000,"width":1920,"height":1080,"video_codec":"h264","audio_codec":"aac",
  "fps":15.0,"has_audio":true,"browser_playable":true,
@@ -164,3 +164,12 @@ Answer      {session_id,mode:"deterministic"|"llm_routed",intent,language,statem
              coverage:CoverageSummary|null,unsupported:null|str,
              proposal:null|{type,track_id,entity_id,description}}
 ```
+
+### Additions
+- `GET /auth/me` and `POST /auth/login` also return `timezone` (household).
+- `?language=en|uk` applies to every endpoint that returns server-written text.
+- `GET /jobs` items: `{id,processor,state,asset_id,attempts,blocked_reason,last_error}`.
+- `GET /notes` items: `{id,logical_id,revision,kind,text,items,occurred_at,author}`.
+- `GET|PUT /topology` (PUT admin): `{items:[{from_camera,to_camera,min_seconds,max_seconds}]}`.
+- `GET /assets/{id}/media?original=1` (admin) returns the unmasked original of a masked camera.
+- SSE sends `event: resync` with `data: {"type":"resync"}` when the cursor is too old.
