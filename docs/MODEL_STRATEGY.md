@@ -1,5 +1,7 @@
 # Model Strategy
 
+> **Proposed Release 1 profile (not yet accepted):** text-only cloud and trust enrolment for shared servers apply ([ADR-0007](adr/0007-local-models-and-text-only-cloud.md)); §6's keyframe use does not replace adaptive temporal windows.
+
 ## 1. Principle
 
 Models are replaceable processors, not the architecture.
@@ -10,6 +12,8 @@ HearthMind must continue to function when:
 - a local model is replaced by a cloud model;
 - a cloud provider is disabled;
 - hardware capabilities change.
+
+Embeddings are stored in SQLite as versioned BLOBs tagged with model, generation, dimension, metric and normalisation; incompatible vectors are never compared ([ADR-0002](adr/0002-languages-and-process-architecture.md)).
 
 ## 2. Model classes
 

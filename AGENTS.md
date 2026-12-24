@@ -17,6 +17,8 @@ When instructions conflict, use this order:
 
 Do not silently reinterpret higher-authority documents.
 
+Release 1 work follows the proposed [plan](docs/IMPLEMENTATION_PLAN.md) and `docs/contracts/` where the task says so. They are Proposed and never override accepted documents or invariants; report conflicts.
+
 ## Before changing code
 
 Read:
@@ -24,6 +26,7 @@ Read:
 - `docs/INVARIANTS.md`
 - the relevant design/specification documents
 - existing ADRs touching the subsystem
+- `HOUSEHOLD.local.md`, if present (git-ignored facts about this installation; never copy them into committed files, commits or PRs)
 
 Then identify:
 - requirements being implemented;
@@ -86,7 +89,7 @@ Domain code must not depend directly on OpenAI, Gemini, Ollama, llama.cpp, MLX, 
 
 ### Infrastructure restraint
 For v0.1:
-- prefer PostgreSQL over adding Kafka/Redis/vector DB/etc.;
+- use embedded SQLite as the only database backend (owner direction); do not add a database server, Kafka/Redis/vector DB/etc.;
 - prefer Docker Compose over Kubernetes;
 - prefer one service/process boundary only when operationally useful;
 - avoid distributed consensus or multi-primary state.
