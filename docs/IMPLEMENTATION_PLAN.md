@@ -1,6 +1,6 @@
 # Implementation Plan — Release 1
 
-Status: **Proposed** (2026-12-24). Inputs: [PRODUCT_DECISIONS.md](PRODUCT_DECISIONS.md), [ANALYSIS.md](ANALYSIS.md), ADRs 0002–0008. [INVARIANTS.md](INVARIANTS.md) still outranks everything here.
+Status: **Proposed** (2026-12-24). Inputs: [PRODUCT_DECISIONS.md](PRODUCT_DECISIONS.md), [ANALYSIS.md](ANALYSIS.md), ADRs 0002–0009. [INVARIANTS.md](INVARIANTS.md) still outranks everything here.
 
 ## 1. Definition of Release 1
 
@@ -33,16 +33,18 @@ On the reference box, adults can, in English or Ukrainian, from desktop or phone
 
 Deployment: native systemd services installed and upgraded by one re-runnable setup script ([ADR-0008](adr/0008-native-deployment.md)); containers may come later. Only `ring-adapter` has outbound Internet by default; Web Push and optional cloud chat are explicit additions.
 
+**Shared host (optional, [ADR-0009](adr/0009-optional-shared-compute-coordination.md)):** the diagram shows a dedicated box. When other projects use the GPUs, HearthMind leases them through `resource-leased` and can use an already running `llama.cpp` router instead of its own. GPU work then happens in bursts, and chat may have to wait.
+
 ### Repository layout
 ```text
-cmd/hearthd/            internal/{ingest,jobs,domain,projection,policy,chat,models,api,auth,notify,retention}
+cmd/hearthd/            internal/{ingest,jobs,domain,projection,policy,chat,models,compute,api,auth,notify,retention}
 db/{migrations,queries} schemas/{api,processors,sidecar}
 workers/                adapters/ring/          web/
 eval/                   deploy/{setup,systemd}  docs/
 ```
 
 ### Configuration
-One `hearthmind.yaml` validated at start-up (unknown keys fail), with secrets from files or environment. Covers cameras, locations and topology, volumes, retention, per-camera privacy switches (`identity`, `audio`, `describe`, `cloud_text`), model roles, sampling rates, thresholds, quiet hours and locale. Privacy and camera settings are editable in the UI and stored versioned in the database; the effective configuration hash goes into every processor run.
+One `hearthmind.yaml` validated at start-up (unknown keys fail), with secrets from files or environment. Covers cameras, locations and topology, volumes, retention, per-camera privacy switches (`identity`, `audio`, `describe`, `cloud_text`), model roles, the optional compute coordinator, sampling rates, thresholds, quiet hours and locale. Privacy and camera settings are editable in the UI and stored versioned in the database; the effective configuration hash goes into every processor run.
 
 ## 3. Data model
 
@@ -132,7 +134,7 @@ One release; checkpoints are deployed and used, not shipped. Each work package e
 | WP | Content | Done when |
 |---|---|---|
 | 0.1 | Ring adapter writing clips + metadata to disk; 2FA, token refresh, reconciliation; **backfill of all history Ring still holds**, using the household's own account and subscription | Backfill complete and its earliest date recorded; 7 days with no missing clips against Ring history |
-| 0.2 | Model bench on both GPUs with real clips: detector, VLM, speech (uk/en), embeddings | Written results; role defaults chosen |
+| 0.2 | Model bench with real clips, holding GPU leases where the host is shared: detector, VLM, speech (uk/en), embeddings, model reload time | Written results; role defaults and vision preset chosen |
 | 0.3 | Measure clip volume, codecs, night quality, what each camera actually sees | Assumptions A1–A3 confirmed or corrected |
 | 0.4 | Toolchain, CI, setup script and systemd units, schema generation | Script installs on a clean VM, re-runs safely, services pass health checks |
 
@@ -146,6 +148,7 @@ WP 0.1 comes first: every day without it is history that Ring will delete.
 | 1.3 | Job queue + protocol, Go and Python clients | Crash and fencing tests pass |
 | 1.4 | Local accounts (Argon2id, sessions, CSRF), roles, HTTPS over VPN, audit log | No unauthenticated data route |
 | 1.5 | Coverage gaps and Ring health | Unplugging network creates a gap and an alert |
+| 1.6 | `ComputeCoordinator`: `none` and `resource-leased` (Go and Python), leased GPU jobs; **needed before any GPU work on a shared host** | ADR-0009 contract tests pass; HearthMind runs unchanged with `none` |
 
 ### C2 — Timeline
 | WP | Content | Done when |
@@ -157,7 +160,7 @@ WP 0.1 comes first: every day without it is history that Ring will delete.
 ### C3 — Ask
 | WP | Content | Done when |
 |---|---|---|
-| 3.1 | Model gateway, llama.cpp, prompt registry | Provider swap by config |
+| 3.1 | Model gateway, llama.cpp (managed or external), prompt registry | Provider swap by config |
 | 3.2 | Descriptions and transcripts, per-camera switches | Invalid output never persisted |
 | 3.3 | Embeddings, hybrid search, aliases | Bilingual retrieval set meets target |
 | 3.4 | Chat tool loop, citations, coverage statements, chat UI | Golden questions: no uncited factual statement |
@@ -223,6 +226,7 @@ Health checks and systemd restart policies; bounded memory per service; GPU out-
 | R5 | Food answers disappoint | Receipts and notes; drop camera-only inventory claims |
 | R6 | Family discomfort | Per-camera switches, pause/privacy mode, "forget" action, visible indicator of what is processed |
 | R7 | Backlog grows without bound | Priorities, skip rules for near-duplicate clips, measured throughput on System screen |
+| R8 | Other tenants hold the GPUs for long periods, or ignore leases | Low-priority bursts, CPU fallback for light work, visible wait reason, `resource` retries |
 
 ## 12. Next step
 

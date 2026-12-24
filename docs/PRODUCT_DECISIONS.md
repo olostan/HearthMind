@@ -1,7 +1,7 @@
 # Product Decisions (grilling record)
 
 Recorded 2026-12-24 from an owner interview in the "grilling" style (rounds of decisions, each with a recommended answer).
-These are product inputs to [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Architectural consequences are in ADRs 0002–0008.
+These are product inputs to [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Architectural consequences are in ADRs 0002–0009.
 
 ## Decisions
 
@@ -20,6 +20,7 @@ These are product inputs to [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Ar
 | D11 | Remote access | VPN (Tailscale/WireGuard) + Web Push that carries no content; SSE in the open app | [ADR-0002](adr/0002-languages-and-process-architecture.md) |
 | D12 | Languages | Supported locales include **English and Ukrainian** (UI, chat, speech) | Multilingual models; Ukrainian evaluation set required |
 | D13 | Deployment | A maintained setup script now; Docker may be added later | [ADR-0008](adr/0008-native-deployment.md) |
+| D14 | Shared host | Other projects use the GPUs and `llama.cpp`; integrate optionally with `resource-leased` | [ADR-0009](adr/0009-optional-shared-compute-coordination.md), NFR-16 |
 
 Details of a particular home (hardware, cameras, disks) do not belong in this public repository. Keep them in the git-ignored `HOUSEHOLD.local.md`.
 

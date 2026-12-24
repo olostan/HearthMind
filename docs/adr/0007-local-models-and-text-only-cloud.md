@@ -12,7 +12,7 @@ The reference profile has two 12 GB-class GPUs. English and Ukrainian. The owner
 
 - All perception, identity, speech, embedding and vision-language inference is local.
 - A model gateway in `hearthd` exposes roles (`describe`, `chat`, `extract`, `embed_text`, `embed_image`, `transcribe`). Configuration maps each role to a provider. Model names appear only in configuration and the model registry.
-- Initial placement, **to be confirmed by benchmark**:
+- Initial placement for a **dedicated** host, **to be confirmed by benchmark**. On a shared host, [ADR-0009](0009-optional-shared-compute-coordination.md) applies instead: GPUs are leased, and an existing model server may be used.
 
 | GPU | Workload |
 |---|---|

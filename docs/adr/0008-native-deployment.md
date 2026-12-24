@@ -22,6 +22,7 @@ The script must:
 - target one stated distribution release (first: Ubuntu 26.04 LTS) and refuse others clearly;
 - install pinned versions: PostgreSQL with `pgvector`, `hearthd`, Python environments from a `uv` lock file, `llama.cpp`, and models verified by checksum;
 - check the GPU driver rather than replace it;
+- in shared-host mode ([ADR-0009](0009-optional-shared-compute-coordination.md)), leave an existing model server and lease daemon untouched;
 - create per-service users, directories, permissions and unit files;
 - back up the database before migrations;
 - support a dry run, and never delete evidence.

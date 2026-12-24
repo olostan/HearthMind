@@ -197,6 +197,13 @@ A derived inference must record:
 ### NFR-15 Cost awareness
 Cloud inference and compute-heavy reprocessing should be measurable and policy-controllable.
 
+### NFR-16 Cooperative shared compute (optional)
+The host may be shared with other projects using the same GPUs and model server. The system shall:
+- optionally coordinate GPU and model-server use through a lease service, first [resource-leased](https://github.com/olostan/resource-leased);
+- work unchanged without it on a dedicated host;
+- treat a busy resource as a delay, not a failure, and keep GPU-independent features available;
+- support using an already running model server that it does not manage.
+
 ## 4. Explicit early non-goals
 
 - real-time emergency response;
