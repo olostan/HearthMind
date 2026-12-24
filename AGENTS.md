@@ -24,6 +24,7 @@ Read:
 - `docs/INVARIANTS.md`
 - the relevant design/specification documents
 - existing ADRs touching the subsystem
+- `HOUSEHOLD.local.md`, if present (git-ignored facts about this installation; never copy them into committed files, commits or PRs)
 
 Then identify:
 - requirements being implemented;

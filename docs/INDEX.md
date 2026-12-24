@@ -10,6 +10,13 @@
 6. [Domain Model](DOMAIN_MODEL.md)
 7. [v0.1 Technical Specification](TECHNICAL_SPEC_V0_1.md)
 
+## Release 1 planning (proposed)
+
+- [Implementation Plan](IMPLEMENTATION_PLAN.md)
+- [Project Analysis](ANALYSIS.md)
+- [Product Decisions](PRODUCT_DECISIONS.md)
+- [Missing Ideas](FEATURE_IDEAS.md)
+
 ## Semantics and contracts
 
 - [Glossary](GLOSSARY.md)

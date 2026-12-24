@@ -6,6 +6,7 @@
 *.key
 
 # Private household data
+*.local.md
 data/
 evidence/
 private/

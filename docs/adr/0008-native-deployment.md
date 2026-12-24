@@ -1,0 +1,48 @@
+# ADR-0008: Native systemd deployment with a setup script; containers later
+
+- **Status:** Proposed
+- **Date:** 2026-12-24
+- **Owners:** HearthMind maintainers
+
+## Context
+
+Earlier documents assume Docker Compose. The first deployment is one Linux box with two GPUs, run by one operator.
+
+## Considered options
+
+- **Docker Compose:** reproducible on other machines; needs the NVIDIA container toolkit and an extra layer to debug.
+- **Native systemd services with a setup script:** fewer parts and direct GPU access; reproducibility depends on the script.
+
+## Decision
+
+Native services, installed and upgraded by one script. Container images may be added later without changing the service contracts.
+
+The script must:
+- be safe to re-run (install, repair and upgrade are the same command);
+- target one stated distribution release (first: Ubuntu 26.04 LTS) and refuse others clearly;
+- install pinned versions: PostgreSQL with `pgvector`, `hearthd`, Python environments from a `uv` lock file, `llama.cpp`, and models verified by checksum;
+- check the GPU driver rather than replace it;
+- create per-service users, directories, permissions and unit files;
+- back up the database before migrations;
+- support a dry run, and never delete evidence.
+
+Isolation comes from unit settings: separate users, `ProtectSystem=strict`, explicit `ReadWritePaths`, `NoNewPrivileges`, memory limits, and `IPAddressDeny=any` with `IPAddressAllow=localhost` for workers, the model server and PostgreSQL. A model download is a setup step, not something a running service does.
+
+`ring-adapter` has unrestricted outbound access: its cloud endpoints cannot be listed reliably by address. Restricting it by domain would need a filtering proxy, which is deferred.
+
+## Consequences
+
+**Positive:** simpler GPU setup and debugging.
+**Negative:** no one-command reproduction on other platforms; the script needs its own testing on a clean virtual machine.
+
+## Invariant impact
+None.
+
+## Privacy/security impact
+Per-service isolation is retained. The adapter's open egress is an accepted limitation.
+
+## Rollback / supersession
+Add container images; HTTP, job and file contracts are unchanged. On acceptance, update the Compose references in AGENTS.md, README, ARCHITECTURE, DEPLOYMENT, ROADMAP and the v0.1 acceptance criteria.
+
+## Validation
+Clean-VM install, re-run, and upgrade from the previous version (GPU steps checked on the real box).

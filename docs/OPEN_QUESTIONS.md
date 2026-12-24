@@ -2,6 +2,8 @@
 
 This file intentionally records questions that should **not** be silently decided by implementation agents.
 
+Proposed answers (pending acceptance): Q2, Q3 in [ADR-0002](adr/0002-languages-and-process-architecture.md); Q4, part of Q15 in [ADR-0005](adr/0005-evidence-library-and-retention.md); Q8 in [ADR-0004](adr/0004-ring-source-adapter.md); Q5, Q6, Q9 candidates in [ADR-0007](adr/0007-local-models-and-text-only-cloud.md); Q7 in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) WP 1.4. Q1: first supported release proposed in [ADR-0008](adr/0008-native-deployment.md).
+
 ## Foundation / M0
 
 ### Q1 — Exact initial Linux distribution

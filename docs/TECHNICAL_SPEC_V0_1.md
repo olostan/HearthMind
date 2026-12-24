@@ -1,5 +1,7 @@
 # HearthMind v0.1 Technical Specification
 
+> **Pending change:** [ADR-0006](adr/0006-release-1-scope.md) (Proposed) would make this the specification for the first two checkpoints of a wider Release 1 (see [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)). Until accepted, this document stands as written. [ADR-0008](adr/0008-native-deployment.md) (Proposed) would likewise replace the Docker Compose acceptance criterion with a setup script.
+
 ## 1. Objective
 
 Build the smallest coherent system that proves HearthMind's central data architecture:
