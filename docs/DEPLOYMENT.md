@@ -1,5 +1,7 @@
 # Deployment and Hardware
 
+> **Proposed Release 1 profile (not yet accepted):** Docker Compose (§1, §4) is superseded for Release 1 by native systemd ([ADR-0008](adr/0008-native-deployment.md)); §1 hardware is the CPU/degraded baseline; backups follow [EVIDENCE_LIFECYCLE](contracts/EVIDENCE_LIFECYCLE.md) §5.
+
 ## 1. Initial target
 
 Reference first deployment:

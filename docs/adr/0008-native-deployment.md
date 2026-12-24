@@ -25,9 +25,12 @@ The script must:
 - in shared-host mode ([ADR-0009](0009-optional-shared-compute-coordination.md)), leave an existing model server and lease daemon untouched;
 - create per-service users, directories, permissions and unit files;
 - back up the database before migrations;
-- support a dry run, and never delete evidence.
+- support a dry run, and never delete evidence;
+- never overwrite policies or settings stored in the database when re-run; report differences from YAML;
+- set up the archiver, its secrets, private spool and status command first, so C0 can run before the full system;
+- support CPU-only and dedicated hosts; GPU and coordinator steps are conditional.
 
-Isolation comes from unit settings: separate users, `ProtectSystem=strict`, explicit `ReadWritePaths`, `NoNewPrivileges`, memory limits, and `IPAddressDeny=any` with `IPAddressAllow=localhost` for workers, the model server and PostgreSQL. A model download is a setup step, not something a running service does.
+Isolation comes from unit settings: separate users, `ProtectSystem=strict`, explicit `ReadWritePaths`, `NoNewPrivileges`, memory limits, and `IPAddressDeny=any` with `IPAddressAllow=localhost` for workers, the model server and PostgreSQL. A model download is a setup step, not something a running service does. Localhost is not by itself a trust boundary: services authenticate and the model server does not log household content.
 
 `ring-adapter` has unrestricted outbound access: its cloud endpoints cannot be listed reliably by address. Restricting it by domain would need a filtering proxy, which is deferred.
 
@@ -46,4 +49,4 @@ Per-service isolation is retained. The adapter's open egress is an accepted limi
 Add container images; HTTP, job and file contracts are unchanged. On acceptance, update the Compose references in AGENTS.md, README, ARCHITECTURE, DEPLOYMENT, ROADMAP and the v0.1 acceptance criteria.
 
 ## Validation
-Clean-VM install, re-run, and upgrade from the previous version (GPU steps checked on the real box).
+Clean-VM install, re-run without policy changes, upgrade from the previous version with a pre-migration backup, and restore (GPU steps checked on the real box).

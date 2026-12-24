@@ -1,5 +1,7 @@
 # Evaluation Strategy
 
+> **Proposed Release 1 profile (not yet accepted):** promotion procedure and stage gates are in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) §9; existing metrics stand.
+
 ## 1. Principle
 
 HearthMind must be measurable. “The model seems smart” is not an acceptance criterion.

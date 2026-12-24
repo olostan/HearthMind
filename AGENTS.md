@@ -17,6 +17,8 @@ When instructions conflict, use this order:
 
 Do not silently reinterpret higher-authority documents.
 
+Release 1 work follows the proposed [plan](docs/IMPLEMENTATION_PLAN.md) and `docs/contracts/` where the task says so. They are Proposed and never override accepted documents or invariants; report conflicts.
+
 ## Before changing code
 
 Read:

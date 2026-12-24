@@ -17,6 +17,17 @@
 - [Product Decisions](PRODUCT_DECISIONS.md)
 - [Missing Ideas](FEATURE_IDEAS.md)
 
+### Proposed contracts (all Proposed)
+
+- [Source ingest](contracts/SOURCE_INGEST.md)
+- [Evidence lifecycle](contracts/EVIDENCE_LIFECYCLE.md)
+- [Policy and deletion](contracts/POLICY_AND_DELETION.md)
+- [Jobs and compute](contracts/JOB_AND_COMPUTE.md)
+- [Semantic revisions](contracts/SEMANTIC_REVISIONS.md)
+- [Observability and Ask](contracts/OBSERVABILITY_AND_ASK.md)
+
+Pending owner decisions: [PRODUCT_DECISIONS.md](PRODUCT_DECISIONS.md#pending-owner-decisions). Until the ADRs are accepted, the older documents remain authoritative.
+
 ## Semantics and contracts
 
 - [Glossary](GLOSSARY.md)

@@ -24,6 +24,23 @@ These are product inputs to [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Ar
 
 Details of a particular home (hardware, cameras, disks) do not belong in this public repository. Keep them in the git-ignored `HOUSEHOLD.local.md`.
 
+## Architectural recommendations (proposed, not owner decisions)
+
+Contracts in [contracts/](contracts/) and ADRs 0002–0009 record recommendations from the architecture review. D1–D14 are the owner's decisions and are unchanged.
+
+## Pending owner decisions
+
+Work that depends on one of these is **BLOCKED FOR OWNER DECISION**; code may be built and tested on synthetic data with the recommended default, which is not consent.
+
+| # | Decision | Recommended default (pending) | Blocks |
+|---|---|---|---|
+| P1 | Cameras/zones allowed to archive and analyse; identity, audio and visitor retention; meaning of pause; children and visitors; transparency | Opt-in, default deny; identity and audio off; no visitor persistence | First real clip (archive); analysis, identity, audio on real data |
+| P2 | External folder access | Nothing shared until cameras and data classes are chosen | Folder sharing |
+| P3 | Cloud consent granularity; whether an existing shared server is trusted for sensitive text or images | Narrow, visible grants; shared server untrusted until enrolled | Cloud dispatch; shared-server use on real data |
+| P4 | Retention and quota per class, archive drive, evidence backup or accepted loss, RPO/RTO | Keep originals, warn, never auto-delete; single-disk risk stated | First real clip; eviction |
+| P5 | Ring use on own account (experimental); project licence (A7/Q21); redistribution of models and third-party code | Accept only after review; Apache-2.0 | Real downloads; distributing the software |
+| P6 | Digest content and time, quality thresholds, default models | Set after first measurements | Digest, model promotion |
+
 ## Assumptions not yet confirmed
 
 The plan uses these defaults. Changing one is cheap before the related work package starts.

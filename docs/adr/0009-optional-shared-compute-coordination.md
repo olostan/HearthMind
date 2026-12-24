@@ -24,6 +24,8 @@ Properties that shape the design (from its README and API documentation):
 
 ## Decision
 
+Detailed rules and tests: [JOB_AND_COMPUTE.md](../contracts/JOB_AND_COMPUTE.md). Coordination is scheduling, not GPU fencing.
+
 The third option. `hearthd` and the workers use a `ComputeCoordinator` interface with two implementations: `none` (default, always grants) and `resource-leased`.
 
 ### Configuration
@@ -44,15 +46,17 @@ model_server:
 Resource and preset names are configuration, never code.
 
 ### Rules
-1. **Lease before GPU use**, including every request to the shared model server that could load or run a GPU model. Lease the model server resource with `use` = the preset name.
-2. **Stream-bound leases** (`hold_connection`) over the loopback HTTP API, so a crash releases them. Service users cannot open another user's mode-0600 Unix socket.
-3. **Whoever uses the GPU holds the lease:** the worker for perception, speech and face jobs; the model gateway for server calls.
-4. **Priority:** `high` when a person is waiting, `low` for all background work. Never hold longer than `max_hold`; release between units so others can get in.
-5. **Batch in bursts.** A GPU lease can unload the shared server's models, and reloading is expensive. Group queued jobs of one kind into one lease instead of leasing per clip, and prefer CPU for work that is light enough.
-6. **Free memory before release:** GPU work runs in a child process that exits, or unloads its models first.
-7. **Fail closed.** If the coordinator is configured but unreachable, do not use the GPU. A closed lease stream means stop at the next unit boundary and re-acquire.
-8. **Busy is not failure.** Waiting jobs stay `PENDING` with a blocked reason and consume no retry attempts (ADR-0003). The claim scheduler does not hand out GPU jobs the worker cannot lease.
-9. **Never** release another owner's lease, restart the coordinator, or change its configuration.
+1. **Lease before GPU use**, including every request to a shared model server that could load or run a GPU model, with `use` = the verified preset.
+2. **Stream-bound leases** (`hold_connection`) over the loopback HTTP API; watch the stream throughout; never log tokens.
+3. **Whoever uses the GPU holds the lease.** Use the granted device environment; never hardcode GPU indices.
+4. **Priority:** `high` when a person is waiting, `low` otherwise. Bounded, cancellable units; `max_hold` is our own budget.
+5. **Batch in bursts,** acquiring first and claiming only runnable jobs; release if there are none.
+6. **Release only when work has drained** and memory is free.
+7. **Fail closed.** Coordinator unreachable: no GPU. Lease lost: kill owned GPU children immediately. If server-side inference cannot be confirmed stopped, mark the resource unsafe until a verified drain or operator reconciliation.
+8. **Busy is not failure.** Blocked jobs consume no attempts.
+9. **Never** release another owner's lease, restart the coordinator or the shared server, or change their configuration.
+
+**Limitation:** a coordinator restart forgets all leases while holders keep running. The current API cannot guarantee fenced exclusivity afterwards, and re-acquiring is not by itself safe.
 
 ### External model server
 In `external` mode HearthMind does not install, configure or restart the server. It uses existing presets and fails a role clearly if the preset is missing or lacks the needed input type (a text-only model cannot serve `describe`; adding a vision preset is an operator action). It records the model identity the server reports in each model run.
@@ -71,10 +75,10 @@ Chat shows "waiting for the GPU: busy with *owner*, estimated *N* min". Search, 
 I-10, I-11, I-12.
 
 ## Privacy/security impact
-A shared model server is a different trust boundary: prompts contain household text, and HearthMind does not control its logging or listen address. The operator must bind it to loopback or protect it with a key; setup warns otherwise. Lease metadata (`owner`, `use`) must contain no household content.
+A shared model server is a different trust boundary: prompts contain household text, and HearthMind does not control its logging or listen address. Loopback or a key alone is not enough for sensitive data: the server needs explicit trust enrolment with no content logging, forwarding or cross-tenant access, or it is not used for that data. Lease metadata (`owner`, `use`) must contain no household content.
 
 ## Rollback / supersession
 Set `coordinator: none`. Other coordinators can implement the same interface.
 
 ## Validation
-Contract tests against a real `resource-leased` instance: busy, queue, priority, daemon restart mid-job, unreachable daemon, crash while holding. Measure model reload time and the effect of burst length on chat latency.
+The cases in JOB_AND_COMPUTE §5 against a real `resource-leased` instance. Measure model reload time and the effect of burst length on chat latency.

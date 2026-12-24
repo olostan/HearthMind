@@ -1,5 +1,7 @@
 # Architecture
 
+> **Proposed Release 1 profile (not yet accepted):** the Docker Compose statements in §1 and §13 are superseded for Release 1 by [ADR-0008](adr/0008-native-deployment.md); §5 is refined by [JOB_AND_COMPUTE](contracts/JOB_AND_COMPUTE.md), §8 by [POLICY_AND_DELETION](contracts/POLICY_AND_DELETION.md), §12 by [EVIDENCE_LIFECYCLE](contracts/EVIDENCE_LIFECYCLE.md). See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
+
 ## 1. Architectural style
 
 v0.1 is a **modular monolith plus ML workers**, deployed on one Linux host with Docker Compose.

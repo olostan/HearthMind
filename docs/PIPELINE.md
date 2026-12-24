@@ -1,5 +1,7 @@
 # Processing Pipeline
 
+> **Proposed Release 1 profile (not yet accepted):** cross-camera and attention rules stand; lineage and revision rules are in [SEMANTIC_REVISIONS](contracts/SEMANTIC_REVISIONS.md), coverage in [OBSERVABILITY_AND_ASK](contracts/OBSERVABILITY_AND_ASK.md).
+
 ## 1. Goal
 
 Extract as much useful temporal information as practical from motion-triggered household recordings while controlling expensive model use.

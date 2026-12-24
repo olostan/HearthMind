@@ -20,13 +20,17 @@ The reference profile has two 12 GB-class GPUs. English and Ukrainian. The owner
 | GPU 1 | detector, face, speech, text and image embeddings |
 
 - Candidates: detector RF-DETR or D-FINE; tracker ByteTrack; face YuNet + AuraFace; speech `faster-whisper` large-v3-turbo; text embeddings BGE-M3; image embeddings multilingual SigLIP 2; pet appearance DINOv2. Each needs a licence check of the exact weights.
-- A promotion needs the golden corpus result, including a Ukrainian subset.
+- Model picks are benchmark candidates, not product dependencies. The registry records exact model and weight checksum, quantisation, modalities, tokenizer/embedding dimension and normalisation, prompt version, licence and runtime.
+- A promotion needs a held-out golden corpus result, including a Ukrainian subset, with thresholds fixed after the first measurements and before tuning.
+- Keep adaptive temporal resampling and verification passes; keyframes alone are not temporal evidence.
+- A shared or external model server is used only after explicit trust enrolment ([POLICY_AND_DELETION.md](../contracts/POLICY_AND_DELETION.md) §5).
 - Chat has priority on the language model: one server slot is reserved, and batch description jobs yield.
 
 ### Optional cloud chat
-Off by default. When enabled, only the `chat` role may use it, and only through the privacy gateway:
+Off by default. When explicitly granted, only the `chat` role may use it, and only through the privacy gateway, which classifies and minimises the question and the facts:
 - payload = the user's question + structured facts returned by tools;
-- never media, frames, audio, embeddings, **transcripts or OCR text**;
+- never media, frames, audio, embeddings, identity or biometric data, **transcripts, OCR text or other restricted derived text**, including inside summaries;
+- if a safe payload cannot be built, the answer is produced locally; local failure never triggers cloud fallback;
 - enrolled names replaced by per-request pseudonyms (also inside the question);
 - cameras marked local-only contribute nothing;
 - the UI can show exactly what was sent; each dispatch is audited.

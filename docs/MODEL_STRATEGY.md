@@ -1,5 +1,7 @@
 # Model Strategy
 
+> **Proposed Release 1 profile (not yet accepted):** text-only cloud and trust enrolment for shared servers apply ([ADR-0007](adr/0007-local-models-and-text-only-cloud.md)); §6's keyframe use does not replace adaptive temporal windows.
+
 ## 1. Principle
 
 Models are replaceable processors, not the architecture.

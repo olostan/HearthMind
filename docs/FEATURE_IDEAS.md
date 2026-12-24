@@ -8,12 +8,13 @@ Suggestions, not commitments. "R1" means it is already in the [plan](IMPLEMENTAT
 |---|---|---|
 | Coverage gaps: what the home could not see | Absence of evidence is not evidence of absence | R1 |
 | "Why do you think that?" on every answer | Makes provenance visible | R1 |
-| Privacy pause: button, schedule, guest mode | Family acceptance | **Add to R1** |
+| Privacy pause: named pause states | Family acceptance | R1 ([contract](contracts/POLICY_AND_DELETION.md) §3) |
 | Forget a clip, a time range or a person | Control of the memory | R1 |
-| Privacy mask zones (neighbours, street) | Do not analyse what is not yours | **Add to R1** |
-| Household transparency page: what is processed, per camera | Consent | **Add to R1** |
+| Privacy mask zones (neighbours, street) | Do not analyse what is not yours | R1 |
+| Household transparency page: what is processed, per camera | Consent | R1 |
+| Scheduled pause and guest mode | Convenience | Later (optional) |
 
-Pause, masks and the transparency page are small and fit WP 4.3; confirm before adding them to scope.
+Minimum pause, masks and transparency are now part of the proposed plan; their enforcement precedes real-data processing. Defaults are pending decision P1.
 
 ## Daily usefulness
 

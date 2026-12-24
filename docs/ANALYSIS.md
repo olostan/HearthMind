@@ -16,7 +16,7 @@ Date: 2026-12-24. Scope: the whole repository (documentation only; there is no c
 |---|---|---|---|
 | G1 | v0.1 excludes chat, VLM and search; the owner wants all of them in the first release | Spec no longer matches intent | ADR-0006 |
 | G2 | Ring is assumed, but there is no official consumer download API | Ingestion is the most fragile part | ADR-0004: isolated sidecar, folder fallback |
-| G3 | Nothing models **what was not recorded**. Ring clips are motion-triggered, with cooldowns and outages | "Nobody came home" may be false | `coverage_gaps` as first-class data; chat says "no recording shows", never "did not happen" |
+| G3 | Nothing models **what was not recorded**. Ring clips are motion-triggered, with cooldowns and outages | "Nobody came home" may be false | Interval coverage records; reconciliation proves acquisition, not observability ([contract](contracts/OBSERVABILITY_AND_ASK.md)) |
 | G4 | Immutability (I-1) and configurable retention are not reconciled; deletion is disabled "until semantics exist" | Even a large disk fills | ADR-0005: immutable ≠ eternal; tombstoned eviction |
 | G5 | No defence against **prompt injection**: OCR text, speech and captions reach the chat model | A sign or a visitor's sentence can steer answers | Treat all derived text as data; chat tools are read-only; writes need a UI confirmation |
 | G6 | VLM prose has no home in the domain model (v0.1 bans it from observations) | It would drift into the fact tables | New derived artifact `ClipDescription`, never an input to beliefs without structured extraction and provenance |
@@ -27,6 +27,19 @@ Date: 2026-12-24. Scope: the whole repository (documentation only; there is no c
 | G11 | Authentication (Q7) is open, but mobile access is now required | Blocks any real use | Local accounts + VPN from the first checkpoint |
 | G12 | Backup of a single HDD holding years of family memory is unspecified | One disk failure loses evidence | Database and enrolment backups off the disk; restore drill is a release gate |
 | G13 | M0–M10 roadmap orders identity and fusion long before the chat the owner wants to use | Late feedback | Re-ordered checkpoints in the plan |
+
+### Architecture review findings
+
+From the [review of PR #3](https://github.com/olostan/HearthMind/pull/3#issuecomment-8049226644).
+
+| # | Finding | Resolution |
+|---|---|---|
+| B1 | C0 is already a real-data deployment without safety contracts | [SOURCE_INGEST](contracts/SOURCE_INGEST.md) §4, plan C0 |
+| B2 | Coverage is not observability | [OBSERVABILITY_AND_ASK](contracts/OBSERVABILITY_AND_ASK.md) §1 |
+| B3 | Privacy and deletion needed at the first relevant stage | [POLICY_AND_DELETION](contracts/POLICY_AND_DELETION.md) |
+| B4 | `resource-leased` is cooperative, not GPU fencing | [JOB_AND_COMPUTE](contracts/JOB_AND_COMPUTE.md) §3 |
+| B5 | Filesystem/database and correction recovery | [EVIDENCE_LIFECYCLE](contracts/EVIDENCE_LIFECYCLE.md), [SEMANTIC_REVISIONS](contracts/SEMANTIC_REVISIONS.md) |
+| B6 | A returned evidence ID does not make a claim true | [OBSERVABILITY_AND_ASK](contracts/OBSERVABILITY_AND_ASK.md) §2 |
 
 ## 3. Landscape
 
@@ -56,6 +69,8 @@ Other projects (for example [DeepCamera](https://github.com/SharpAI/DeepCamera))
 
 ## 5. Honest feasibility
 
+These are expectations before any measurement, not guarantees. History reconciliation can only account for what Ring still enumerates.
+
 | Capability | Expectation |
 |---|---|
 | Timeline of people, vehicles, packages | Reliable with tuning |
@@ -63,7 +78,7 @@ Other projects (for example [DeepCamera](https://github.com/SharpAI/DeepCamera))
 | Speech transcripts | Uncertain: distant, noisy doorbell audio; Ukrainian/English mixing |
 | Face identity | Good only for frontal, close, lit views (doorbell); often unknown elsewhere |
 | Pet identity | Weak to moderate, especially similar pets or night footage |
-| Cross-camera episodes | Good when cameras are adjacent and one person moves; ambiguous with several people |
+| Cross-camera episodes | Plausibly good when cameras are adjacent and one person moves; ambiguous with several people. Unmeasured |
 | "Where is object X" | Only when the object was seen being moved in view |
 | Routines and changes | Useful after several weeks of complete coverage |
 | Food and supplies from cameras alone | **Poor.** Needs receipts and notes |
