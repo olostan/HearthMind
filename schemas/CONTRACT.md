@@ -1,0 +1,166 @@
+# Release 1 wire contracts
+
+Status: implementation of the *Proposed* Release 1 profile. Shared by `hearthd` (Go),
+the Python adapter/workers and the web app. A semantic change bumps the `schema` or
+processor version. JSON is UTF-8, times are RFC 3339 with offset, unknown is `null`.
+
+## 1. Spool (source adapter → core)
+
+```
+<spool>/staging/<bundle_id>/          adapter writes here
+<spool>/ready/<bundle_id>/media.mp4   published by ONE rename of the directory
+                          meta.json
+<spool>/receipts/<bundle_id>.json     written atomically by core after durable commit
+<spool>/scans/<name>.json             enumeration reports, consumed and removed by core
+<spool>/rejected/<bundle_id>/         core moves invalid or unauthorized bundles here
+```
+Staging and ready are on one filesystem. Writers fsync files and both directories.
+`bundle_id` matches `[A-Za-z0-9_-]{1,100}` and is stable for one provider event.
+The core removes a ready bundle after writing its receipt. A repeated bundle is harmless.
+
+`meta.json`:
+```json
+{"schema":1,"bundle_id":"ring-…","provider":"ring","namespace":"opaque-install-id",
+ "camera_ref":"provider camera id or camera slug","event_id":"…or null",
+ "event_kind":"motion|ding|on_demand|manual|unknown",
+ "source_time":"original provider string or null","start":"RFC3339 or null",
+ "time_basis":"provider|container|file_mtime|operator|unknown","time_uncertainty_ms":null,
+ "duration_ms":null,"media_file":"media.mp4","sha256":"hex","size":123,
+ "downloaded_at":"RFC3339","extra":{}}
+```
+`receipts/<bundle_id>.json`:
+`{"schema":1,"bundle_id":"…","status":"stored|duplicate|rejected","asset_id":"… or null","sha256":"…","reason":null,"at":"…"}`
+
+Scan report:
+```json
+{"schema":1,"provider":"ring","namespace":"…","camera_ref":"…","scanned_at":"…",
+ "window_from":"…","window_to":"…","completed":true,"error":null,
+ "events":[{"event_id":"…","start":"…","kind":"motion",
+            "state":"acknowledged|ready|pending|failed|unavailable|skipped"}]}
+```
+`completed:false` with `error` means enumeration was not finished; it proves nothing about the window.
+
+## 2. Worker job protocol
+
+`Authorization: Bearer <worker token>` on `/internal/v1/*`.
+
+| Call | Body | Reply |
+|---|---|---|
+| `POST /internal/v1/jobs/claim` | `{"processors":[{"name":"probe","version":"1","model_rev":""}]}` | `200 {"job":Job}` or `204` |
+| `GET  /internal/v1/jobs/{id}/input/media?generation=N` | | media bytes |
+| `GET  /internal/v1/jobs/{id}/input/{artifact_id}?generation=N` | | artifact bytes |
+| `PUT  /internal/v1/jobs/{id}/artifacts/{name}?generation=N` | bytes | `201 {"sha256":"…"}` |
+| `POST /internal/v1/jobs/{id}/heartbeat` | `{"generation":N}` | `200 {"lease_seconds":60}`; `409` = stop, discard |
+| `POST /internal/v1/jobs/{id}/complete` | `{"generation":N,"result":{…}}` | `200`; `409` stale; `422` invalid |
+| `POST /internal/v1/jobs/{id}/fail` | `{"generation":N,"class":"transient\|resource\|bad_input\|bug","message":"no household content"}` | `200` |
+| `POST /internal/v1/jobs/{id}/release` | `{"generation":N,"reason":"compute busy"}` | `200`; back to PENDING, no attempt consumed |
+
+`Job`:
+```json
+{"id":"uuid","generation":1,"processor":"perceive","version":"1","model_rev":"…",
+ "asset_id":"uuid","lease_seconds":60,
+ "params":{"masks":[[[0.1,0.1],[0.4,0.1],[0.4,0.5]]]},
+ "inputs":[{"id":"artifact uuid","kind":"keyframe","t_ms":1200}]}
+```
+`masks` are polygons in normalized image coordinates. A worker MUST black them out
+before any inference and in every artifact it uploads. `name` matches
+`[A-Za-z0-9_.-]{1,80}`.
+
+The idempotency key is `processor@version : asset_id : config_hash : model_rev : generation_of_reprocessing`,
+built by the core. A worker advertises the `model_rev` it actually loaded and only
+receives jobs for that revision.
+
+## 3. Processor results
+
+`probe@1` — artifacts `thumbnail.jpg`, `proxy.mp4` (only when the source is not browser-playable):
+```json
+{"duration_ms":12000,"width":1920,"height":1080,"video_codec":"h264","audio_codec":"aac",
+ "fps":15.0,"has_audio":true,"browser_playable":true,
+ "artifacts":[{"name":"thumbnail.jpg","kind":"thumbnail","t_ms":6000}]}
+```
+`perceive@1` (masks in params):
+```json
+{"sample_fps":5.0,
+ "tracks":[{"key":"t1","category":"person|cat|dog|bird|car|truck|bicycle|motorcycle|package|object",
+            "label":"raw model class","start_ms":0,"end_ms":4200,"confidence":0.91,
+            "boxes":[{"t_ms":0,"x":0.1,"y":0.2,"w":0.2,"h":0.5,"score":0.9}]}],
+ "keyframes":[{"name":"kf_001200.jpg","t_ms":1200,"reason":"track_start|track_end|change|interval"}],
+ "artifacts":[{"name":"kf_001200.jpg","kind":"keyframe","t_ms":1200}]}
+```
+`transcribe@1` (only when audio policy allows):
+`{"language":"uk|en|null","segments":[{"start_ms":0,"end_ms":900,"text":"…","confidence":0.6}]}`
+
+`identify@1` — `params.tracks:[{"track_id":"uuid","category":"person","boxes":[…]}]`; the worker
+returns embeddings only and never sees the gallery. Matching happens in the core.
+```json
+{"embeddings":[{"track_id":"uuid","kind":"face|body|pet","model":"…","model_rev":"…",
+                "vector":[0.1],"quality":0.8}],
+ "artifacts":[]}
+```
+`describe@1` runs inside `hearthd` through the model gateway; no worker claims it.
+
+## 4. Embedding service
+
+OpenAI-compatible `POST /v1/embeddings {"input":["…"],"model":"…"}` →
+`{"model":"exact id","data":[{"index":0,"embedding":[…]}]}` on loopback only.
+
+## 5. Public API (`/api/v1`)
+
+Cookie session `hm_session` (HttpOnly, SameSite=Strict). Every non-GET request
+except login sends `X-CSRF-Token`. Errors: `{"error":{"code":"…","message":"…"}}`.
+Lists are `{"items":[…],"next_cursor":null|"…"}`. Roles: `admin`, `adult`; (A) = admin only.
+
+| Method and path | Request → response |
+|---|---|
+| `POST /auth/login` | `{name,password}` → `{user:{id,name,role},csrf}` |
+| `POST /auth/logout`, `GET /auth/me` | me → same shape as login |
+| `GET /cameras` | `{items:[Camera]}` |
+| `POST /cameras` (A) | `{slug,name,location,timezone,source_provider,source_ref}` → Camera |
+| `PATCH /cameras/{id}` (A) | any of name, location, `policy{capture,analysis,identity,audio,describe,export,cloud_text}`, `masks` → Camera |
+| `GET /timeline?from&to&camera&category&entity&cursor&limit` | `{items:[Clip],next_cursor,coverage:[Coverage]}` newest first |
+| `GET /assets/{id}` | Clip plus `{tracks:[Track],transcripts:[{start_ms,end_ms,text,language}],descriptions:[{id,language,text,origin:"inferred",model}],provenance:[{processor,version,model_rev,finished_at,status}]}` |
+| `GET /assets/{id}/media`, `/assets/{id}/thumbnail` | bytes (range supported) |
+| `POST /assets/{id}/pin` | `{pinned}` |
+| `POST /assets/{id}/evict` (A), `/erase` (A) | 202 |
+| `POST /assets/{id}/reprocess` (A) | `{processors:["perceive"]}` → 202 |
+| `GET /episodes?from&to&cursor`, `GET /episodes/{id}` | `{id,revision,start,end,confidence,cameras:[name],categories:[…],entities:[IdentityRef],clips:[Clip],note}` |
+| `GET /entities` | `{items:[Entity]}` |
+| `POST /entities` | `{kind:"person"\|"pet"\|"visitor",name,aliases:[…]}` → Entity |
+| `GET /entities/{id}` | Entity plus `{sightings:[{asset_id,start,camera_name,confidence,certainty}]}` |
+| `POST /entities/{id}/forget` (A) | 202 |
+| `GET /review` | `{items:[{track_id,asset_id,category,start,camera_name,candidates:[IdentityRef]}]}` |
+| `POST /corrections` | `{type:"identity"\|"category"\|"reject_identity",track_id,entity_id:null\|uuid,category?,expected_revision?}` → `{id}` |
+| `POST /episodes/{id}/split` | `{asset_id}` (that clip and later ones form a new episode); `POST /episodes/merge {episode_ids:[…]}` |
+| `POST /ask` | `{question,language?:"en"\|"uk",session_id?}` → Answer |
+| `GET /search?q=&from&to` | `{items:[{clip:Clip,snippet,source:"description"\|"transcript"\|"label"\|"note"}],mode:"hybrid"\|"lexical"}` |
+| `GET /state` | `{presence:[Belief],last_seen:[Belief]}` |
+| `GET /patterns` | `{items:[{id,kind,subject,method,window_days,n,eligible_days,result,computed_at}]}` |
+| `GET /insights`, `POST /insights/{id}/dismiss` | `{items:[{id,kind,title,body,confidence,created_at,evidence:[Evidence]}]}` |
+| `GET /digest?date=YYYY-MM-DD&language=` | `{date,lines:[Statement],coverage:CoverageSummary}` |
+| `GET /notes`, `POST /notes` | `{kind:"note"\|"bought"\|"ran_out"\|"receipt",text,occurred_at?,items?:[{name,quantity_text?}]}` |
+| `POST /notes/{id}/revise` | `{text,items?}` → new revision |
+| `GET /supplies` | `{items:[{name,status:"likely_available"\|"likely_low"\|"unknown",basis:"user_said"\|"inferred"\|"unknown",since,note_ids:[…],explanation}]}` |
+| `GET /privacy` | `{pause:"none"\|"ingest"\|"analysis",cameras:[Camera],cloud:{enabled:false},visitor_retention_hours}` |
+| `PUT /privacy/pause` (A) | `{pause}` |
+| `GET /system` | `{version,jobs:[{processor,state,count,blocked_reason,oldest_age_s}],storage:{volumes:[{name,free_bytes,total_bytes,state}],assets,bytes},adapter:{last_scan_at,last_error},compute:{coordinator,status},models:[{role,status,model,detail}],alerts:[{code,severity,message,since}]}` |
+| `GET /jobs?state=`, `POST /jobs/{id}/retry` (A) | job rows |
+| `GET /events` | SSE; `id:` cursor, `data:{"type":"asset.created\|asset.updated\|episode.updated\|insight.created\|system.alert","ref":"uuid"}`; `resync` event = refetch |
+| `GET /healthz`, `/readyz` | 200/503 |
+
+```
+Camera      {id,slug,name,location,timezone,source_provider,source_ref,policy:{…7 booleans},masks}
+Clip        {asset_id,camera_id,camera_name,start:null|time,time_basis,duration_ms,state,
+             analysis:"none"|"pending"|"partial"|"done"|"disabled",pinned,thumbnail_url:null|str,
+             media_url:null|str,categories:[str],identities:[IdentityRef],description:null|str,episode_id:null|uuid}
+IdentityRef {entity_id:null|uuid,name:null|str,confidence:0..1,certainty:"confirmed"|"likely"|"possible"|"unknown"}
+Track       {id,category,start_ms,end_ms,confidence,identities:[IdentityRef],revision,boxes:[…]}
+Entity      {id,kind,name,aliases:[…],samples:int}
+Coverage    {camera_id,camera_name,from,to,kind:"enumerated"|"gap"|"unavailable"|"disabled"|"paused"|"unprocessed",detail}
+Evidence    {asset_id,start_ms,end_ms,camera_name,time}
+Statement   {text,origin:"observed"|"inferred"|"user_said"|"unknown",confidence:null|number,evidence:[Evidence],note_ids:[…]}
+CoverageSummary {from,to,cameras:[name],clips_total,clips_processed,limitations:[str]}
+Belief      {entity_id,name,value,camera_name,location,observed_at,confidence,status:"current"|"stale"|"unknown",evidence:[Evidence]}
+Answer      {session_id,mode:"deterministic"|"llm_routed",intent,language,statements:[Statement],
+             coverage:CoverageSummary|null,unsupported:null|str,
+             proposal:null|{type,track_id,entity_id,description}}
+```

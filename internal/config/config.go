@@ -1,0 +1,253 @@
+// Package config loads the operator-owned boot configuration (hearthmind.yaml).
+// Household policy (cameras, permissions, pause) lives in the database and is
+// never overwritten from this file.
+package config
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"time"
+
+	"go.yaml.in/yaml/v3"
+)
+
+// Duration accepts Go duration strings such as "90s" in YAML.
+type Duration time.Duration
+
+func (d *Duration) UnmarshalYAML(n *yaml.Node) error {
+	v, err := time.ParseDuration(n.Value)
+	if err != nil {
+		return err
+	}
+	*d = Duration(v)
+	return nil
+}
+
+// Std returns the standard library value.
+func (d Duration) Std() time.Duration { return time.Duration(d) }
+
+type Volume struct {
+	Name string `yaml:"name"`
+	Path string `yaml:"path"`
+}
+
+type Processor struct {
+	Version  string `yaml:"version"`
+	ModelRev string `yaml:"model_rev"`
+	// Params is opaque processor configuration; it is part of the config hash.
+	Params map[string]any `yaml:"params"`
+}
+
+type ModelServer struct {
+	URL string `yaml:"url"`
+	// Trusted records that the operator enrolled this server for household
+	// text and frames. Loopback alone is not trust.
+	Trusted    bool   `yaml:"trusted"`
+	APIKeyFile string `yaml:"api_key_file"`
+	Chat       string `yaml:"chat_preset"`
+	Describe   string `yaml:"describe_preset"`
+}
+
+type Embedding struct {
+	URL   string `yaml:"url"`
+	Model string `yaml:"model"`
+}
+
+type Compute struct {
+	Coordinator string            `yaml:"coordinator"`
+	URL         string            `yaml:"url"`
+	Owner       string            `yaml:"owner"`
+	Resources   map[string]string `yaml:"resources"`
+	MaxHold     Duration          `yaml:"max_hold"`
+	Wait        Duration          `yaml:"interactive_wait"`
+	BatchWait   Duration          `yaml:"batch_wait"`
+}
+
+type Config struct {
+	Database string   `yaml:"database"`
+	Listen   string   `yaml:"listen"`
+	TLSCert  string   `yaml:"tls_cert"`
+	TLSKey   string   `yaml:"tls_key"`
+	Timezone string   `yaml:"timezone"`
+	WebDir   string   `yaml:"web_dir"`
+	DataDir  string   `yaml:"data_dir"`
+	SpoolDir string   `yaml:"spool_dir"`
+	Volumes  []Volume `yaml:"volumes"`
+	// ExportDir, when set, receives a read-only view of cameras whose export
+	// permission is on. Nothing else is shared with other local programs.
+	ExportDir     string               `yaml:"export_dir"`
+	MinFreeBytes  int64                `yaml:"min_free_bytes"`
+	WarnUsedPct   int                  `yaml:"warn_used_percent"`
+	VisitorHours  int                  `yaml:"visitor_retention_hours"`
+	LeaseTTL      Duration             `yaml:"job_lease"`
+	Processors    map[string]Processor `yaml:"processors"`
+	ModelServer   ModelServer          `yaml:"model_server"`
+	Embedding     Embedding            `yaml:"embedding"`
+	Compute       Compute              `yaml:"compute"`
+	Identity      Identity             `yaml:"identity"`
+	EpisodeGap    Duration             `yaml:"episode_gap"`
+	PresenceStale Duration             `yaml:"presence_stale_after"`
+}
+
+// Identity holds matching thresholds on cosine similarity. They are
+// uncalibrated defaults until measured on an owner-approved corpus.
+type Identity struct {
+	LikelyFace   float64 `yaml:"likely_face"`
+	PossibleFace float64 `yaml:"possible_face"`
+	LikelyBody   float64 `yaml:"likely_body"`
+	PossibleBody float64 `yaml:"possible_body"`
+	Margin       float64 `yaml:"margin"`
+}
+
+var volumeName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,30}$`)
+
+// Load reads, defaults and validates a configuration file. Unknown keys fail.
+func Load(path string) (*Config, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	c := &Config{}
+	dec := yaml.NewDecoder(f)
+	dec.KnownFields(true)
+	if err := dec.Decode(c); err != nil && !errors.Is(err, io.EOF) {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	if v := os.Getenv("HEARTHMIND_DATABASE"); v != "" {
+		c.Database = v
+	}
+	c.Defaults()
+	return c, c.Validate()
+}
+
+// Defaults fills unset values.
+func (c *Config) Defaults() {
+	def := func(s *string, v string) {
+		if *s == "" {
+			*s = v
+		}
+	}
+	dur := func(d *Duration, v time.Duration) {
+		if *d == 0 {
+			*d = Duration(v)
+		}
+	}
+	def(&c.Listen, "127.0.0.1:8490")
+	def(&c.Timezone, "UTC")
+	def(&c.DataDir, "/var/lib/hearthmind")
+	def(&c.SpoolDir, filepath.Join(c.DataDir, "spool"))
+	def(&c.Database, filepath.Join(c.DataDir, "db", "hearthmind.db"))
+	if len(c.Volumes) == 0 {
+		c.Volumes = []Volume{{Name: "hot", Path: filepath.Join(c.DataDir, "volumes", "hot")}}
+	}
+	if c.MinFreeBytes == 0 {
+		c.MinFreeBytes = 5 << 30
+	}
+	if c.WarnUsedPct == 0 {
+		c.WarnUsedPct = 80
+	}
+	if c.VisitorHours == 0 {
+		c.VisitorHours = 72
+	}
+	dur(&c.LeaseTTL, time.Minute)
+	dur(&c.EpisodeGap, 3*time.Minute)
+	dur(&c.PresenceStale, 4*time.Hour)
+	def(&c.Compute.Coordinator, "none")
+	def(&c.Compute.Owner, "hearthmind")
+	dur(&c.Compute.MaxHold, 5*time.Minute)
+	dur(&c.Compute.Wait, time.Minute)
+	dur(&c.Compute.BatchWait, 30*time.Minute)
+	if c.Processors == nil {
+		c.Processors = map[string]Processor{}
+	}
+	for _, name := range []string{"probe", "perceive", "transcribe", "identify", "describe"} {
+		p := c.Processors[name]
+		def(&p.Version, "1")
+		c.Processors[name] = p
+	}
+	i := &c.Identity
+	for p, v := range map[*float64]float64{&i.LikelyFace: 0.55, &i.PossibleFace: 0.40, &i.LikelyBody: 0.80, &i.PossibleBody: 0.65, &i.Margin: 0.05} {
+		if *p == 0 {
+			*p = v
+		}
+	}
+}
+
+// Validate rejects configurations that would be unsafe or meaningless.
+func (c *Config) Validate() error {
+	var errs []error
+	bad := func(format string, a ...any) { errs = append(errs, fmt.Errorf(format, a...)) }
+	if !filepath.IsAbs(c.Database) {
+		bad("database must be an absolute path on a local disk")
+	}
+	if _, err := time.LoadLocation(c.Timezone); err != nil {
+		bad("timezone: %v", err)
+	}
+	host, _, err := net.SplitHostPort(c.Listen)
+	if err != nil {
+		bad("listen: %v", err)
+	} else if !loopback(host) && (c.TLSCert == "" || c.TLSKey == "") {
+		bad("listen %s is not loopback: tls_cert and tls_key are required", c.Listen)
+	}
+	seen := map[string]bool{}
+	for _, v := range c.Volumes {
+		if !volumeName.MatchString(v.Name) || seen[v.Name] || !filepath.IsAbs(v.Path) {
+			bad("volume %q: unique lower-case name and absolute path required", v.Name)
+		}
+		seen[v.Name] = true
+	}
+	for name, u := range map[string]string{"model_server.url": c.ModelServer.URL, "embedding.url": c.Embedding.URL, "compute.url": c.Compute.URL} {
+		if u == "" {
+			continue
+		}
+		parsed, err := url.Parse(u)
+		if err != nil || !loopback(parsed.Hostname()) {
+			bad("%s must be a loopback URL", name)
+		}
+	}
+	switch c.Compute.Coordinator {
+	case "none":
+	case "resource-leased":
+		if c.Compute.URL == "" || c.Compute.Resources["model_server"] == "" {
+			bad("compute: resource-leased needs url and resources.model_server")
+		}
+	default:
+		bad("compute.coordinator must be none or resource-leased")
+	}
+	return errors.Join(errs...)
+}
+
+func loopback(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+// ProcessorHash identifies the semantic configuration of one processor. It
+// deliberately excludes secrets, paths and endpoints.
+func (c *Config) ProcessorHash(name string) string {
+	p := c.Processors[name]
+	return Hash(map[string]any{"version": p.Version, "params": p.Params})
+}
+
+// Hash is the canonical (sorted-key JSON) SHA-256 of a value.
+func Hash(v any) string {
+	b, err := json.Marshal(v)
+	if err != nil {
+		panic(err)
+	}
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:8])
+}

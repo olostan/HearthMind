@@ -1,0 +1,205 @@
+package core
+
+import (
+	"context"
+	"database/sql"
+)
+
+type JobRow struct {
+	ID            string  `json:"id"`
+	Processor     string  `json:"processor"`
+	State         string  `json:"state"`
+	AssetID       string  `json:"asset_id"`
+	Attempts      int     `json:"attempts"`
+	BlockedReason *string `json:"blocked_reason"`
+	LastError     *string `json:"last_error"`
+}
+
+// Jobs lists the newest jobs, optionally in one state.
+func (c *Core) Jobs(ctx context.Context, state string, limit int) ([]JobRow, error) {
+	out := []JobRow{}
+	err := each(ctx, c.DB.Read, func(r *sql.Rows) error {
+		var j JobRow
+		err := r.Scan(&j.ID, &j.Processor, &j.State, &j.AssetID, &j.Attempts, &j.BlockedReason, &j.LastError)
+		out = append(out, j)
+		return err
+	}, "SELECT id,processor,state,asset_id,attempts,blocked_reason,last_error FROM jobs WHERE (?1='' OR state=?1) ORDER BY created_at DESC LIMIT ?2", state, limit)
+	return out, err
+}
+
+type ReviewItem struct {
+	TrackID    string        `json:"track_id"`
+	AssetID    string        `json:"asset_id"`
+	Category   string        `json:"category"`
+	Start      *string       `json:"start"`
+	CameraName string        `json:"camera_name"`
+	Candidates []IdentityRef `json:"candidates"`
+}
+
+// ReviewQueue lists recent people and pets nobody has confirmed.
+func (c *Core) ReviewQueue(ctx context.Context) ([]ReviewItem, error) {
+	out := []ReviewItem{}
+	err := each(ctx, c.DB.Read, func(r *sql.Rows) error {
+		var v ReviewItem
+		var start sql.NullInt64
+		if err := r.Scan(&v.TrackID, &v.AssetID, &v.Category, &start, &v.CameraName); err != nil {
+			return err
+		}
+		v.Start = c.atPtr(start)
+		out = append(out, v)
+		return nil
+	}, `SELECT t.id,a.id,COALESCE(t.corrected_category,t.category),a.start_at,c.name FROM tracks t
+		JOIN processor_runs r ON r.id=t.run_id AND r.status='current' JOIN media_assets a ON a.id=t.asset_id
+		JOIN cameras c ON c.id=a.camera_id AND c.p_identity=1 AND c.p_analysis=1
+		WHERE a.state='available' AND COALESCE(t.corrected_category,t.category) IN ('person','cat','dog')
+		AND NOT EXISTS(SELECT 1 FROM identity_hypotheses h WHERE h.track_id=t.id AND h.status='current' AND h.method='correction')
+		ORDER BY a.start_at DESC LIMIT 50`)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		if out[i].Candidates, err = c.identities(ctx, c.DB.Read, out[i].TrackID); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+type Sighting struct {
+	AssetID    string  `json:"asset_id"`
+	Start      *string `json:"start"`
+	CameraName string  `json:"camera_name"`
+	Confidence float64 `json:"confidence"`
+	Certainty  string  `json:"certainty"`
+}
+
+type EntityDetail struct {
+	Entity
+	Sightings []Sighting `json:"sightings"`
+}
+
+// EntityDetail returns an identity and its recent sightings on cameras where
+// identity is currently permitted.
+func (c *Core) EntityDetail(ctx context.Context, id string) (EntityDetail, error) {
+	out := EntityDetail{Sightings: []Sighting{}}
+	all, err := c.Entities(ctx)
+	if err != nil {
+		return out, err
+	}
+	found := false
+	for _, e := range all {
+		if e.ID == id {
+			out.Entity, found = e, true
+		}
+	}
+	if !found {
+		return out, ErrNotFound
+	}
+	err = each(ctx, c.DB.Read, func(r *sql.Rows) error {
+		var s Sighting
+		var start sql.NullInt64
+		err := r.Scan(&s.AssetID, &start, &s.CameraName, &s.Confidence, &s.Certainty)
+		s.Start = c.atPtr(start)
+		out.Sightings = append(out.Sightings, s)
+		return err
+	}, `SELECT a.id,a.start_at,c.name,max(h.score),h.certainty FROM identity_hypotheses h JOIN tracks t ON t.id=h.track_id
+		JOIN processor_runs r ON r.id=t.run_id AND r.status='current' JOIN media_assets a ON a.id=t.asset_id
+		JOIN cameras c ON c.id=a.camera_id AND c.p_identity=1
+		WHERE h.entity_id=? AND h.status='current' AND a.state<>'erased' GROUP BY a.id ORDER BY a.start_at DESC LIMIT 100`, id)
+	return out, err
+}
+
+type Edge struct {
+	From string `json:"from_camera"`
+	To   string `json:"to_camera"`
+	Min  int    `json:"min_seconds"`
+	Max  int    `json:"max_seconds"`
+}
+
+// Topology lists possible movements between cameras.
+func (c *Core) Topology(ctx context.Context) ([]Edge, error) {
+	out := []Edge{}
+	err := each(ctx, c.DB.Read, func(r *sql.Rows) error {
+		var e Edge
+		err := r.Scan(&e.From, &e.To, &e.Min, &e.Max)
+		out = append(out, e)
+		return err
+	}, "SELECT from_camera,to_camera,min_seconds,max_seconds FROM topology_edges ORDER BY 1,2")
+	return out, err
+}
+
+// SetTopology replaces the camera graph and recomputes episodes.
+func (c *Core) SetTopology(ctx context.Context, actor string, edges []Edge) error {
+	if err := c.tx(ctx, func(t *sql.Tx) error {
+		if err := exec(ctx, t, "DELETE FROM topology_edges"); err != nil {
+			return err
+		}
+		for _, e := range edges {
+			a, err := camera(ctx, t, e.From)
+			if err != nil {
+				return err
+			}
+			b, err := camera(ctx, t, e.To)
+			if err != nil {
+				return err
+			}
+			if a.ID == b.ID || e.Min < 0 || e.Max < e.Min || e.Max > 3600 {
+				return invalid("edge needs two cameras and 0 <= min <= max <= 3600 seconds")
+			}
+			if err := exec(ctx, t, "INSERT INTO topology_edges VALUES(?,?,?,?)", a.ID, b.ID, e.Min, e.Max); err != nil {
+				return err
+			}
+		}
+		return c.audit(ctx, t, actor, "topology.set", map[string]any{"edges": len(edges)})
+	}); err != nil {
+		return err
+	}
+	return c.RebuildAll(ctx)
+}
+
+type Event struct {
+	Seq  int64
+	Type string
+	Ref  string
+}
+
+// Events returns outbox entries after a cursor. resync is true when the cursor
+// is older than what is retained.
+func (c *Core) Events(ctx context.Context, after int64) (events []Event, resync bool, err error) {
+	var first, last sql.NullInt64
+	if err := c.DB.Read.QueryRowContext(ctx, "SELECT min(seq),max(seq) FROM outbox_events").Scan(&first, &last); err != nil {
+		return nil, false, err
+	}
+	if after > 0 && (first.Valid && after < first.Int64-1 || after > last.Int64) {
+		return nil, true, nil
+	}
+	err = each(ctx, c.DB.Read, func(r *sql.Rows) error {
+		var e Event
+		var ref sql.NullString
+		err := r.Scan(&e.Seq, &e.Type, &ref)
+		e.Ref = ref.String
+		events = append(events, e)
+		return err
+	}, "SELECT seq,type,ref FROM outbox_events WHERE seq>? ORDER BY seq LIMIT 200", after)
+	return events, false, err
+}
+
+// LastEventSeq is the cursor a new subscriber starts from.
+func (c *Core) LastEventSeq(ctx context.Context) (int64, error) {
+	var n int64
+	err := c.DB.Read.QueryRowContext(ctx, "SELECT COALESCE(max(seq),0) FROM outbox_events").Scan(&n)
+	return n, err
+}
+
+// QueueDepths counts jobs by "processor,state" for metrics.
+func (c *Core) QueueDepths(ctx context.Context) (map[string]int, error) {
+	out := map[string]int{}
+	err := each(ctx, c.DB.Read, func(r *sql.Rows) error {
+		var k string
+		var n int
+		err := r.Scan(&k, &n)
+		out[k] = n
+		return err
+	}, `SELECT processor||','||state,count(*) FROM jobs GROUP BY 1`)
+	return out, err
+}
