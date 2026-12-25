@@ -55,3 +55,4 @@ coverage/
 /tmp/
 /cache/
 /logs/
+/build/
