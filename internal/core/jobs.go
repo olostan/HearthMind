@@ -134,8 +134,12 @@ func (c *Core) Claim(ctx context.Context, worker string, caps []Capability) (*Jo
 			j.Processor, j.Version, j.ModelRev = cp.Name, cp.Version, cp.ModelRev
 			j.LeaseSeconds = int(c.Cfg.LeaseTTL.Std() / time.Second)
 			j.Params = map[string]any{"masks": cam.Masks}
+			if cp.Name == "probe" {
+				// A derived proxy carries sound only when audio is permitted.
+				j.Params["audio"] = cam.Policy.Audio
+			}
 			for k, v := range c.Cfg.Processors[cp.Name].Params {
-				if k != "masks" && k != "tracks" {
+				if k != "masks" && k != "tracks" && k != "audio" {
 					j.Params[k] = v
 				}
 			}

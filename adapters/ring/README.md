@@ -1,0 +1,31 @@
+# Ring adapter and manual import
+
+Writes the spool described in `schemas/CONTRACT.md` section 1. It has no database
+access and never deletes originals. Only `run`, `login` and `cameras` contact Ring,
+with your own account and subscription; the API is unofficial (ADR-0004).
+
+```toml
+# ring.toml  (HM_RING_CONFIG)
+spool_dir = "/var/lib/hearthmind/spool"
+state_dir = "/var/lib/hearthmind-ring"   # token (0600), ledger, kill switch
+cameras = []                             # Ring camera ids; EMPTY downloads NOTHING
+# poll_interval_s = 300
+# overlap_hours = 24
+# request_interval_s = 2.0
+# min_free_bytes = 21474836480
+# max_downloads_per_cycle = 500
+```
+
+```sh
+uv run hm-ring --config ring.toml login      # prompts for password and 2FA code
+uv run hm-ring --config ring.toml cameras    # ids to put in the allowlist
+uv run hm-ring --config ring.toml run [--once]
+uv run hm-ring --config ring.toml status
+uv run hm-ring --config ring.toml disable | enable
+uv run hm-import --spool /var/lib/hearthmind/spool --camera <slug> [--start ISO+offset | --use-mtime] PATH...
+```
+
+First run walks all provider-visible history; later runs rescan an overlap window.
+Unresolved downloads stay in the ledger until they succeed. A scan report states
+what Ring enumerated, never that nothing happened. Downloads are held in memory
+once (ring-doorbell returns bytes).

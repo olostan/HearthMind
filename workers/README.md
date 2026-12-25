@@ -1,0 +1,41 @@
+# HearthMind workers
+
+Perception workers and the loopback embedding service (`schemas/CONTRACT.md`).
+
+```sh
+uv sync
+export HM_MODEL_DIR=/var/lib/hearthmind/models
+uv run hm-models fetch            # selected runtime models, checksum verified (setup step only)
+uv run hm-models revs             # model_rev values to put in the core configuration
+uv run hm-embed-server            # http://127.0.0.1:18091/v1/embeddings
+HM_CORE_URL=http://127.0.0.1:8490 HM_WORKER_TOKEN_FILE=/etc/hearthmind/worker.token uv run hm-worker
+uv run pytest && uv run ruff check .
+```
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `HM_CORE_URL` | `http://127.0.0.1:8490` | core job API |
+| `HM_WORKER_TOKEN_FILE` / `HM_WORKER_TOKEN` | required | per-worker bearer token |
+| `HM_MODEL_DIR` | `/var/lib/hearthmind/models` | installed weights |
+| `HM_MODEL_LOCK` | `models.lock.json` beside the source | pinned registry |
+| `HM_DETECTOR_MODEL` / `HM_SPEECH_MODEL` / `HM_EMBED_MODEL` | `detector-rfdetr-nano` / `speech-whisper-small` / `embed-bge-m3` | model choice |
+| `HM_PROCESSORS` | `probe,perceive,identify,transcribe` | what this worker claims |
+| `HM_DEVICE` | `cpu` | `cuda` needs `onnxruntime-gpu` (not yet validated) |
+| `HM_THREADS` | min(8, cores) | inference threads |
+| `HM_COORDINATOR` | `none` | or `resource-leased` |
+| `HM_COORDINATOR_URL` | `http://127.0.0.1:17420` | loopback HTTP or `unix:/path` |
+| `HM_COORDINATOR_OWNER` | `hearthmind` | label shown to other tenants |
+| `HM_GPU_RESOURCE` | `gpu1` | resource to lease when `HM_DEVICE=cuda` |
+| `HM_GPU_WAIT_S` / `HM_MAX_HOLD_S` | 60 / 300 | queue wait; batch budget (not preemptive) |
+| `HM_JOB_TIMEOUT_S` | 1800 | child killed after this |
+| `HM_IDLE_S` | 5 | poll interval |
+| `HM_WORK_DIR` | system temp | per-job scratch (use a private tmpfs) |
+| `HM_EMBED_HOST` / `HM_EMBED_PORT` | `127.0.0.1` / `18091` | loopback only |
+| `HM_CHILD_STDERR` | unset | `1` shows library output while debugging |
+
+Behaviour worth knowing:
+- Processors run in a child process that receives no core token; it is SIGKILLed on
+  cancel, lease loss or timeout, and exits before a GPU lease is released.
+- Busy or unreachable coordinator releases the job (no attempt consumed). Without
+  a lease the GPU is never used.
+- A lease is cooperative scheduling, not fencing: a restarted daemon forgets holders.

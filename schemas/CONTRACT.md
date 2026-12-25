@@ -62,6 +62,7 @@ Scan report:
  "params":{"masks":[[[0.1,0.1],[0.4,0.1],[0.4,0.5]]]},
  "inputs":[{"id":"artifact uuid","kind":"keyframe","t_ms":1200}]}
 ```
+`probe` jobs also carry `params.audio` (boolean, the camera audio permission).
 `masks` are polygons in normalized image coordinates. A worker MUST black them out
 before any inference and in every artifact it uploads. `name` matches
 `[A-Za-z0-9_.-]{1,80}`.

@@ -215,7 +215,8 @@ func (c *Core) UpdateCamera(ctx context.Context, actor, id string, patch CameraP
 				}
 			}
 		}
-		if masksChanged {
+		// Masks and withdrawn audio consent both make derived media stale.
+		if masksChanged || (was.Audio && !p.Audio) {
 			drop, err = c.invalidateCamera(ctx, t, cam)
 			if err != nil {
 				return err

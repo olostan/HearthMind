@@ -42,7 +42,8 @@ sudo -u hearthmind hearthd camera allow front capture analysis
 sudo -u hearthmind hearthd doctor
 ```
 
-Every permission is off by default. `identity` and `audio` need a deliberate
+Every permission is off by default. `audio` controls transcription and derived
+copies; playing an unmasked original still plays whatever sound was recorded. `identity` and `audio` need a deliberate
 household decision; so does retention of real footage.
 
 Ring (only after the owner approves camera ingestion):
