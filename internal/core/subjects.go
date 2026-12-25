@@ -259,6 +259,55 @@ func (c *Core) render(ctx context.Context, x q, lang, text string, names bool) (
 	return capitalise(out), failed
 }
 
+var (
+	anybody = regexp.MustCompile(`(?i)\b(?:a|the)(?: young)? (?:person|child|boy|girl|man|woman)\b|\bsomeone\b`)
+	// Words that mean the text may be about more than one subject.
+	others = regexp.MustCompile(`(?i)\b(another|other|others|two|three|children|people|both|second|persons)\b`)
+)
+
+// describeText renders a clip's summary. The model often writes "a child" there
+// even when it used the label elsewhere; when one named person is all the clip
+// shows and the summary speaks of nobody else, that child has a name.
+func (c *Core) describeText(ctx context.Context, x q, lang, assetID, text string) (string, error) {
+	out, err := c.render(ctx, x, lang, text, true)
+	if err != nil || lang != "en" || others.MatchString(out) {
+		return out, err
+	}
+	found := anybody.FindAllString(out, -1)
+	if len(found) == 0 || slices.ContainsFunc(found, func(f string) bool {
+		return !strings.EqualFold(f[strings.LastIndex(f, " ")+1:], found[0][strings.LastIndex(found[0], " ")+1:])
+	}) {
+		return out, nil // different words may be different people
+	}
+	var tracks []string
+	if err := each(ctx, x, func(r *sql.Rows) error {
+		var id string
+		err := r.Scan(&id)
+		tracks = append(tracks, id)
+		return err
+	}, `SELECT t.id FROM tracks t JOIN processor_runs r ON r.id=t.run_id AND r.status='current'
+		JOIN media_assets a ON a.id=t.asset_id JOIN cameras c ON c.id=a.camera_id AND c.p_identity=1
+		WHERE t.asset_id=? AND COALESCE(t.corrected_category,t.category)='person'`, assetID); err != nil {
+		return "", err
+	}
+	name := ""
+	for _, id := range tracks {
+		refs, err := c.identities(ctx, x, id)
+		if err != nil {
+			return "", err
+		}
+		if len(refs) == 0 || refs[0].Name == nil || refs[0].Certainty != "confirmed" && refs[0].Certainty != "likely" ||
+			name != "" && name != *refs[0].Name {
+			return out, nil
+		}
+		name = *refs[0].Name
+	}
+	if name == "" {
+		return out, nil
+	}
+	return capitalise(anybody.ReplaceAllLiteralString(out, name)), nil
+}
+
 // capitalise raises the first letter of each sentence.
 func capitalise(s string) string {
 	start := true

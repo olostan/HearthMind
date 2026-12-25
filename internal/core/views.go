@@ -142,7 +142,7 @@ func (c *Core) fillClip(ctx context.Context, lang string, k *clipRow) error {
 			return err
 		}
 		if d.Valid {
-			shown, err := c.render(ctx, x, cmpOr(lang, "en"), d.String, true)
+			shown, err := c.describeText(ctx, x, cmpOr(lang, "en"), k.AssetID, d.String)
 			if err != nil {
 				return err
 			}
@@ -383,7 +383,7 @@ func (c *Core) Asset(ctx context.Context, id, lang string) (AssetDetail, error) 
 		}
 		for i := range out.Descriptions {
 			d := &out.Descriptions[i]
-			if d.Text, err = c.render(ctx, x, d.Language, d.Text, true); err != nil {
+			if d.Text, err = c.describeText(ctx, x, d.Language, id, d.Text); err != nil {
 				return out, err
 			}
 			for j := range d.Actions {

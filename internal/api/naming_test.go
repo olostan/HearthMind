@@ -177,6 +177,17 @@ func TestDescriptionsNameSubjectsWithWhatIsKnownWhenRead(t *testing.T) {
 	if full, _ := read(); full != "Anna sits down." {
 		t.Fatalf("naming must change the old text: %q", full)
 	}
+	// A summary that says "a child" instead of using the label means the only
+	// person the clip shows.
+	w.ok(exec1(w, "UPDATE clip_descriptions SET text='A child plays, then the child lies down.' WHERE language='en'"))
+	if full, short := read(); full != "Anna plays, then Anna lies down." || short != full {
+		t.Fatalf("%q %q", full, short)
+	}
+	w.ok(exec1(w, "UPDATE clip_descriptions SET text='A child waves at another person.' WHERE language='en'"))
+	if full, _ := read(); full != "A child waves at another person." {
+		t.Fatalf("somebody else was renamed: %q", full)
+	}
+	w.ok(exec1(w, "UPDATE clip_descriptions SET text='"+token+" sits down.' WHERE language='en'"))
 	var indexed int
 	w.ok(w.c.DB.Read.QueryRow("SELECT count(*) FROM search_documents WHERE text LIKE '%Anna%'").Scan(&indexed))
 	if indexed != 0 {
@@ -244,4 +255,9 @@ func TestDayStoryIsWrittenOnRequestAndForgetsWhatItMust(t *testing.T) {
 	if s := read(); len(s.Paragraphs) != 0 {
 		t.Fatalf("a story outlived its clip: %+v", s)
 	}
+}
+
+func exec1(w *world, query string) error {
+	_, err := w.c.DB.Write.Exec(query)
+	return err
 }

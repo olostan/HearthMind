@@ -123,7 +123,7 @@ func (c *Core) storyNotes(ctx context.Context, date string) ([]storyNote, error)
 		return nil, err
 	}
 	for i := range notes {
-		if notes[i].text, err = c.render(ctx, c.DB.Read, "en", notes[i].text, true); err != nil {
+		if notes[i].text, err = c.describeText(ctx, c.DB.Read, "en", notes[i].asset, notes[i].text); err != nil {
 			return nil, err
 		}
 	}
