@@ -122,7 +122,7 @@ test('the video shows who is where, and can be told not to', async ({ page }) =>
 
 test('review can leave a subject unknown', async ({ page }) => {
   await login(page, '/review');
-  await page.getByRole('button', { name: 'Leave unknown' }).click();
+  await page.getByRole('button', { name: 'Can’t tell — hide' }).click();
   await expect(page.getByText('Nothing needs review.')).toBeVisible();
 });
 

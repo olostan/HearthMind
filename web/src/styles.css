@@ -159,3 +159,4 @@ progress { width: 100%; max-width: 40rem; }
 .story h3 { margin-bottom: .25rem; }
 .story p { margin-top: 0; line-height: 1.55; }
 .saving { position: sticky; top: .5rem; z-index: 3; }
+button.quiet { background: transparent; border: 1px dashed var(--border); color: var(--muted, inherit); }

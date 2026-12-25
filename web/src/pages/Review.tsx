@@ -31,7 +31,7 @@ function Answers({ items, entities, answer }: { items: ReviewItem[]; entities: E
     {person && <button type="button" disabled={off} onClick={() => answer(ids, { category: 'cat' })}>{t('review.isPet')}</button>}
     {pet && <button type="button" disabled={off} onClick={() => answer(ids, { category: 'person' })}>{t(ids.length > 1 ? 'review.arePeople' : 'review.isPerson')}</button>}
     <button type="button" disabled={off} onClick={() => answer(ids, { category: 'object' })}>{t('review.nobody')}</button>
-    <button type="button" className="link" disabled={off} onClick={() => answer(ids, { entity: null })}>{t('review.keepUnknown')}</button>
+    <button type="button" className="quiet" disabled={off} onClick={() => answer(ids, { entity: null })}>{t('review.keepUnknown')}</button>
   </>;
 }
 
@@ -109,6 +109,7 @@ function Item({ visit, entities, answer, kept, keep, ticked, tick, confirm }: {
         <div className="row">
           <button type="button" disabled={large === 0} onClick={() => setLarge(large! - 1)}>{t('review.previous')}</button>
           <button type="button" disabled={large === visit.length - 1} onClick={() => setLarge(large! + 1)}>{t('review.next')}</button>
+          <button type="button" className="quiet" onClick={() => { setLarge(null); answer([zoomed.track_id], { entity: null }); }}>{t('review.keepUnknown')}</button>
           <button type="button" className="link" onClick={() => { setLarge(null); setWatch(zoomed); }}>{t('review.watch')}</button>
         </div>
       </Modal>}

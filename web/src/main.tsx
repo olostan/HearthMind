@@ -10,6 +10,9 @@ const client = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 10_000,
+      // What was shown stays on hand, so returning to a page is instant while it
+      // is fetched again. Memory only: nothing about the household is stored.
+      gcTime: 3_600_000,
       retry: (n, e) => !(e instanceof ApiError && e.status >= 400 && e.status < 500) && n < 2,
     },
   },
