@@ -1,6 +1,10 @@
 package api_test
 
 import (
+	"bytes"
+	"fmt"
+	"image"
+	"image/jpeg"
 	"testing"
 	"time"
 
@@ -20,7 +24,9 @@ func TestNamingSeveralPeopleAtOnceFromTheirPictures(t *testing.T) {
 	}
 	for j := w.claim("perceive"); j != nil; j = w.claim("perceive") {
 		res := perceived("person")
-		w.upload(j, "kf.jpg")
+		var frame bytes.Buffer
+		w.ok(jpeg.Encode(&frame, image.NewGray(image.Rect(0, 0, 640, 360)), nil))
+		w.call("PUT", fmt.Sprintf("/internal/v1/jobs/%s/artifacts/kf.jpg?generation=%d", j.ID, j.Generation), frame.String(), 201, nil)
 		res["keyframes"] = []any{map[string]any{"name": "kf.jpg", "t_ms": 0, "reason": "track_start"}}
 		res["artifacts"] = []any{map[string]any{"name": "kf.jpg", "kind": "keyframe", "t_ms": 0}}
 		w.complete(j, res, 200)

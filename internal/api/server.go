@@ -2,6 +2,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -507,18 +508,15 @@ func (s *Server) Handler() http.Handler {
 		return list(c.ReviewQueue(ctx(r)))
 	})
 	h("GET /api/v1/tracks/{id}/picture", func(w http.ResponseWriter, r *http.Request, _ session) (any, error) {
-		vol, key, err := c.PictureFile(ctx(r), id(r))
+		picture, err := c.PictureJPEG(ctx(r), id(r))
+		// Logged so that "pictures do not show" can be told apart from "never asked for".
+		slog.Info("picture", "bytes", len(picture), "ok", err == nil, "lan", r.TLS != nil, "agent", r.UserAgent())
 		if err != nil {
 			return nil, err
 		}
-		f, err := c.Files.Open(vol, key)
-		if err != nil {
-			return nil, err
-		}
-		defer f.Close()
 		w.Header().Set("Content-Type", "image/jpeg")
 		w.Header().Set("Cache-Control", "private, max-age=3600")
-		http.ServeContent(w, r, "", time.Time{}, f)
+		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(picture))
 		return nil, nil
 	})
 	h("POST /api/v1/corrections/batch", func(w http.ResponseWriter, r *http.Request, ses session) (any, error) {

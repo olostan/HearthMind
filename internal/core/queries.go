@@ -1,10 +1,14 @@
 package core
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"image"
+	"image/jpeg"
 	"slices"
 )
 
@@ -129,10 +133,38 @@ func (c *Core) picture(ctx context.Context, trackID string) (best Picture, volum
 	return best, volume, key, err
 }
 
-// PictureFile is the frame behind a track's picture.
-func (c *Core) PictureFile(ctx context.Context, trackID string) (string, string, error) {
-	_, vol, key, err := c.picture(ctx, trackID)
-	return vol, key, err
+// PictureJPEG cuts the subject, with a small margin, out of the saved frame. A
+// phone then needs no layout tricks and downloads kilobytes, not whole frames.
+func (c *Core) PictureJPEG(ctx context.Context, trackID string) ([]byte, error) {
+	box, vol, key, err := c.picture(ctx, trackID)
+	if err != nil {
+		return nil, err
+	}
+	f, err := c.Files.Open(vol, key)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	frame, err := jpeg.Decode(f)
+	if err != nil {
+		return nil, fmt.Errorf("saved frame: %w", err)
+	}
+	part, ok := frame.(interface {
+		SubImage(image.Rectangle) image.Image
+	})
+	if !ok {
+		return nil, errors.New("saved frame cannot be cropped")
+	}
+	size := frame.Bounds()
+	w, h := float64(size.Dx()), float64(size.Dy())
+	area := image.Rect(int((box.X-box.W*0.1)*w), int((box.Y-box.H*0.1)*h),
+		int((box.X+box.W*1.1)*w)+1, int((box.Y+box.H*1.1)*h)+1).Add(size.Min).Intersect(size)
+	if area.Empty() {
+		return nil, ErrNotFound
+	}
+	var out bytes.Buffer
+	err = jpeg.Encode(&out, part.SubImage(area), &jpeg.Options{Quality: 85})
+	return out.Bytes(), err
 }
 
 type Sighting struct {

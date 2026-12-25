@@ -16,22 +16,13 @@ const SHOWN = 12;
 
 const fits = (item: ReviewItem, e: Entity) => (item.category === 'person' ? e.kind !== 'pet' : e.kind === 'pet');
 
-/** The person cut out of one saved frame of the clip, with a small margin. */
+/** The person cut out of one saved frame of the clip. */
 function Picture({ item }: { item: ReviewItem }) {
-  const [aspect, setAspect] = useState(0);
   const [tries, setTries] = useState(0);
-  const b = item.picture;
-  if (!b) return <span className="crop" />;
-  const x = Math.max(0, b.x - b.w * 0.1), y = Math.max(0, b.y - b.h * 0.1);
-  const w = Math.min(1 - x, b.w * 1.2), h = Math.min(1 - y, b.h * 1.2);
-  const ratio = aspect ? (w * aspect) / h : 3 / 4;
-  return <span className="crop" style={{ aspectRatio: ratio, width: `min(100%, ${Math.round(220 * ratio)}px)` }}>
-    <img key={tries} src={`/api/v1/tracks/${item.track_id}/picture`} alt="" loading="lazy"
-      // The server may have been restarting: ask again a few times.
-      onError={() => { if (tries < 4) setTimeout(() => setTries(tries + 1), 2000 * (tries + 1)); }}
-      onLoad={(e) => setAspect(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight)}
-      style={{ width: `${100 / w}%`, left: `${(-x / w) * 100}%`, top: `${(-y / h) * 100}%` }} />
-  </span>;
+  if (!item.picture) return <span className="crop" />;
+  return <img key={tries} className="crop" src={`/api/v1/tracks/${item.track_id}/picture?v=2&try=${tries}`} alt="" loading="lazy"
+    /* The server may have been restarting: ask again a few times. */
+    onError={() => { if (tries < 4) setTimeout(() => setTries(tries + 1), 2000 * (tries + 1)); }} />;
 }
 
 function Item({ item, entities, name, people, busy, selected, toggle }: {
