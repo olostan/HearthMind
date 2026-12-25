@@ -216,7 +216,7 @@ invisible to it. Descriptions also need the camera's `describe` permission.
 
 A very strong match is used as a name without asking ("likely", never
 "confirmed"): a face at `identity.likely_face`, or clothing and shape at
-`identity.auto_body` (0.85) with `identity.auto_margin` (0.1) over the next
+`identity.auto_body` (0.80) with `identity.auto_margin` (0.1) over the next
 person. Such sightings are listed apart on the review page, teach recognition
 nothing, and `auto_body: 2` switches the clothing rule off (ADR-0011).
 

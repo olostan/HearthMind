@@ -266,7 +266,7 @@ func (c *Config) Defaults() {
 		c.Processors[name] = p
 	}
 	i := &c.Identity
-	for p, v := range map[*float64]float64{&i.LikelyFace: 0.55, &i.PossibleFace: 0.40, &i.LikelyBody: 0.80, &i.PossibleBody: 0.65, &i.Margin: 0.05, &i.AutoBody: 0.85, &i.AutoMargin: 0.1, &i.BodyHours: 6} {
+	for p, v := range map[*float64]float64{&i.LikelyFace: 0.55, &i.PossibleFace: 0.40, &i.LikelyBody: 0.80, &i.PossibleBody: 0.65, &i.Margin: 0.05, &i.AutoBody: 0.80, &i.AutoMargin: 0.1, &i.BodyHours: 6} {
 		if *p == 0 {
 			*p = v
 		}
