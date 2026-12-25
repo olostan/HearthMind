@@ -148,3 +148,4 @@ progress { width: 100%; max-width: 40rem; }
 .strip .crop { height: 4.5rem; }
 .row.bulk { position: sticky; bottom: 5rem; z-index: 2; background: var(--surface); padding: .5rem; border: 1px solid var(--border); border-radius: .5rem; margin-top: .5rem; }
 @media (min-width: 48rem) { .row.bulk { bottom: 0; } }
+.person .row.bulk { border: 0; padding-inline: 0; }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { api } from '../api/client';
@@ -32,8 +32,8 @@ type Visit = ReviewItem[];
 const clearest = (v: Visit) => v.reduce((best, i) => (area(i) > area(best) ? i : best));
 const area = (i: ReviewItem) => (i.candidates.length ? 1 : 0) + (i.picture ? i.picture.w * i.picture.h : 0);
 
-function Item({ visit, entities, name, people, busy, selected, toggle }: {
-  visit: Visit; entities: Entity[]; name: Name; people: People; busy: boolean; selected: (i: ReviewItem) => boolean; toggle: (ids: string[], on: boolean) => void;
+function Item({ visit, entities, name, people, busy, selected, toggle, confirm }: {
+  visit: Visit; entities: Entity[]; name: Name; people: People; busy: boolean; selected: (i: ReviewItem) => boolean; toggle: (ids: string[], on: boolean) => void; confirm?: ReactNode;
 }) {
   const { t, dateTime } = useI18n();
   const category = useCategory();
@@ -61,6 +61,7 @@ function Item({ visit, entities, name, people, busy, selected, toggle }: {
       {item.category !== 'person' && <button type="button" disabled={busy || chosen.length === 0} onClick={() => people(chosen)}>{t('review.isPerson')}</button>}
       <button type="button" className="link" disabled={busy || chosen.length === 0} onClick={() => name(chosen, null)}>{t('review.keepUnknown')}</button>
     </div>
+    {confirm}
   </li>;
 }
 
@@ -94,9 +95,9 @@ function Queue({ items, entities }: { items: ReviewItem[]; entities: Entity[] })
     for (const id of ids) if (preset.has(id) === on) n.delete(id); else n.add(id);
     return n;
   });
-  const cards = (list: Visit[]) => <ul className="plain grid people">
+  const cards = (list: Visit[], confirm?: ReactNode) => <ul className="plain grid people">
     {list.map((v) => <Item key={v[0]!.track_id} visit={v} entities={entities} name={name} people={people} busy={send.isPending || correct.isPending}
-      selected={selected} toggle={toggle} />)}
+      selected={selected} toggle={toggle} confirm={confirm} />)}
   </ul>;
   const visible = (key: string, list: Visit[]) => (expanded.has(key) ? list : list.slice(0, SHOWN));
   const more = (key: string, list: Visit[]) => visible(key, list).length < list.length &&
@@ -118,15 +119,18 @@ function Queue({ items, entities }: { items: ReviewItem[]; entities: Entity[] })
       if (group.length === 0) return null;
       const shown = visible(e.id, group);
       const ids = shown.flat().filter(selected).map((i) => i.track_id);
+      const bar = <div className="row bulk">
+        <button type="button" className="primary" disabled={send.isPending || ids.length === 0} onClick={() => name(ids, e.id)}>
+          {t('review.confirm', { n: ids.length, name: e.name })}
+        </button>
+      </div>;
+      // With one card the button belongs inside it; with several, below them all.
+      const alone = group.length === 1;
       return <section key={e.id} aria-label={t('review.looks', { name: e.name })}>
         <h2>{t('review.looks', { name: e.name })}</h2>
-        {cards(shown)}
+        {cards(shown, alone ? bar : undefined)}
         {more(e.id, group)}
-        <div className="row bulk">
-          <button type="button" className="primary" disabled={send.isPending || ids.length === 0} onClick={() => name(ids, e.id)}>
-            {t('review.confirm', { n: ids.length, name: e.name })}
-          </button>
-        </div>
+        {!alone && bar}
       </section>;
     })}
     {groups.map((g, n) => {
