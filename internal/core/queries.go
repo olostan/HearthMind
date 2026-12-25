@@ -51,6 +51,15 @@ type ReviewItem struct {
 	Auto bool `json:"auto"`
 }
 
+// Recognising counts clips whose people are not yet ready for review.
+func (c *Core) Recognising(ctx context.Context) (int, error) {
+	var n int
+	err := c.DB.Read.QueryRowContext(ctx, `SELECT count(DISTINCT j.asset_id) FROM jobs j JOIN media_assets a ON a.id=j.asset_id AND a.state='available'
+		JOIN cameras c ON c.id=a.camera_id AND c.p_identity=1 AND c.p_analysis=1
+		WHERE j.processor IN ('perceive','identify') AND j.state IN ('PENDING','RUNNING')`).Scan(&n)
+	return n, err
+}
+
 // ReviewQueue lists recent people and pets nobody has confirmed.
 func (c *Core) ReviewQueue(ctx context.Context) ([]ReviewItem, error) {
 	out := []ReviewItem{}
@@ -68,6 +77,8 @@ func (c *Core) ReviewQueue(ctx context.Context) ([]ReviewItem, error) {
 		JOIN cameras c ON c.id=a.camera_id AND c.p_identity=1 AND c.p_analysis=1
 		WHERE a.state='available' AND COALESCE(t.corrected_category,t.category) IN ('person','cat','dog')
 		AND NOT EXISTS(SELECT 1 FROM identity_hypotheses h WHERE h.track_id=t.id AND h.status='current' AND h.method='correction')
+		-- Until recognition has looked there is neither a suggestion nor a group.
+		AND NOT EXISTS(SELECT 1 FROM jobs j WHERE j.asset_id=a.id AND j.processor='identify' AND j.state IN ('PENDING','RUNNING'))
 		ORDER BY EXISTS(SELECT 1 FROM identity_hypotheses h WHERE h.track_id=t.id AND h.status='current' AND h.certainty='likely'),
 		a.start_at DESC,t.start_ms LIMIT 300`)
 	if err != nil {

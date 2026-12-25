@@ -210,10 +210,12 @@ function Queue({ items: all, entities }: { items: ReviewItem[]; entities: Entity
 
 export function Review() {
   const { t } = useI18n();
-  const q = useQuery({ queryKey: ['review'], queryFn: () => api<List<ReviewItem>>('/review') });
+  const q = useQuery({ queryKey: ['review'], queryFn: () => api<List<ReviewItem> & { recognising?: number }>('/review'),
+    refetchInterval: (query) => (query.state.data?.recognising ? 30_000 : false) });
   const entities = useQuery({ queryKey: ['entities'], queryFn: () => api<List<Entity>>('/entities') });
   return <Page title={t('nav.review')}>
     <p>{t('review.intro')}</p>
+    {!!q.data?.recognising && <p className="notice">{t('review.recognising', { n: q.data.recognising })}</p>}
     <Loaded q={entities}>{(people) => <>
       {people.items.length === 0 && <p className="notice">{t('review.addFirst')} <Link to="/people">{t('nav.people')}</Link></p>}
       <Loaded q={q}>{(l) => l.items.length === 0 ? <p>{t('review.empty')}</p> : <Queue items={l.items} entities={people.items} />}</Loaded>

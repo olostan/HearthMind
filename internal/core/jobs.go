@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-var priorities = map[string]int{"probe": 80, "perceive": 70, "identify": 60, "transcribe": 50, "describe": 40}
+var priorities = map[string]int{"probe": 80, "identify": 75, "perceive": 70, "transcribe": 50, "describe": 40}
 
 // enqueue creates a job once per semantic key. It silently does nothing when
 // policy denies the processor.
@@ -110,7 +110,11 @@ func (c *Core) Claim(ctx context.Context, worker string, caps []Capability) (*Jo
 		if err != nil {
 			return err
 		}
-		for _, cp := range caps {
+		// A worker offers several processors: the most urgent is served first,
+		// so that a clip is recognised before the next one is looked at.
+		ordered := slices.Clone(caps)
+		slices.SortStableFunc(ordered, func(a, b Capability) int { return priorities[b.Name] - priorities[a.Name] })
+		for _, cp := range ordered {
 			// Deny before dispatch: the current policy is checked, not the one
 			// that existed when the job was created.
 			var j Job

@@ -505,7 +505,12 @@ func (s *Server) Handler() http.Handler {
 		return list(c.Processors(ctx(r)))
 	})
 	h("GET /api/v1/review", func(_ http.ResponseWriter, r *http.Request, _ session) (any, error) {
-		return list(c.ReviewQueue(ctx(r)))
+		items, err := c.ReviewQueue(ctx(r))
+		if err != nil {
+			return nil, err
+		}
+		recognising, err := c.Recognising(ctx(r))
+		return map[string]any{"items": items, "next_cursor": nil, "recognising": recognising}, err
 	})
 	h("GET /api/v1/tracks/{id}/picture", func(w http.ResponseWriter, r *http.Request, _ session) (any, error) {
 		picture, err := c.PictureJPEG(ctx(r), id(r))
