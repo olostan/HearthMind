@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import random
 import time
@@ -134,10 +135,13 @@ class Syncer:
 
     def since(self) -> str:
         """Start of the download window; empty when everything is wanted."""
-        if self.cfg.download_days <= 0:
-            return ""
-        cutoff = self._clock() - self.cfg.download_days * 86400
-        return rfc3339(datetime.fromtimestamp(cutoff, UTC))
+        start = ""
+        if self.cfg.download_days > 0:
+            cutoff = self._clock() - self.cfg.download_days * 86400
+            start = rfc3339(datetime.fromtimestamp(cutoff, UTC))
+        if self.cfg.new_only_path.is_file():
+            start = max(start, json.loads(self.cfg.new_only_path.read_text()))
+        return start
 
     async def download_due(self, budget: int) -> int:
         """Newest first, taking turns between cameras so that none takes the whole batch."""

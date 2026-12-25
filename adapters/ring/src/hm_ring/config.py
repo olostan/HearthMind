@@ -38,6 +38,11 @@ class Config:
         return self.state_dir / "AUTO"
 
     @property
+    def new_only_path(self) -> Path:
+        """When automatic downloads were switched on; older recordings are left at Ring."""
+        return self.state_dir / "new_since.json"
+
+    @property
     def token_path(self) -> Path:
         return self.state_dir / "token.json"
 

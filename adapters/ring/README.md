@@ -27,7 +27,8 @@ uv run hm-ring --config ring.toml disable | enable
 uv run hm-import --spool /var/lib/hearthmind/spool --camera <slug> [--start ISO+offset | --use-mtime] PATH...
 ```
 
-Only recordings from the last `download_days` (default 3, set on the Setup page;
+Switching automatic downloads on fetches new recordings only; choosing the
+number of days again asks for older ones too. Only recordings from the last `download_days` (default 3, set on the Setup page;
 0 means all) are listed and fetched, newest first, with cameras taking turns.
 `max_downloads_per_cycle` caps one batch. Widening the window walks further back.
 Later runs rescan an overlap window.

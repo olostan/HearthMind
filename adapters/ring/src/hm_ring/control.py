@@ -18,7 +18,7 @@ from .client import USER_AGENT, AuthRequired, ProviderError, RingClient, save_to
 from .config import Config
 from .fsutil import write_json
 from .ledger import Ledger
-from .spool import Spool
+from .spool import Spool, now_rfc3339
 from .sync import Syncer
 
 log = logging.getLogger("hm_ring")
@@ -132,6 +132,9 @@ class Control:
 
     async def auto(self, request):
         if (await request.json()).get("auto") is True:
+            # "Automatic" means from now on: it must not start on the backlog.
+            if not self.cfg.auto_flag.exists():
+                write_json(self.cfg.new_only_path, now_rfc3339(), mode=0o600)
             self.cfg.auto_flag.touch()
             self.wake.set()
         else:
@@ -143,6 +146,8 @@ class Control:
         if type(days) is not int or not 0 <= days <= 3650:
             raise web.HTTPUnprocessableEntity()
         write_json(self.cfg.days_path, days, mode=0o600)
+        # Choosing a window is asking for what is in it, including older recordings.
+        self.cfg.new_only_path.unlink(missing_ok=True)
         self.cfg.download_days = days
         return web.json_response({})
 

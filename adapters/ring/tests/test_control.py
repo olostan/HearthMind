@@ -6,6 +6,7 @@ from hm_ring.client import AuthRequired, Camera
 from hm_ring.config import Config
 from hm_ring.control import Control
 from hm_ring.ledger import Ledger
+from hm_ring.sync import Syncer
 
 AUTH = {"Authorization": "Bearer " + "t" * 40}
 
@@ -66,6 +67,13 @@ def test_setup_through_the_control_interface(tmp_path):
             assert (await http.put("/days", json={"days": -1}, headers=AUTH)).status == 422
             await http.put("/days", json={"days": 7}, headers=AUTH)
             assert Config.load(config).download_days == 7
+            syncer = Syncer(cfg, None, ledger, None)
+            window = syncer.since()
+            await http.put("/auto", json={"auto": True}, headers=AUTH)
+            assert syncer.since() > window  # only what is recorded from now on
+            await http.put("/days", json={"days": 7}, headers=AUTH)
+            assert not cfg.new_only_path.exists()
+            await http.put("/auto", json={"auto": False}, headers=AUTH)
             await http.post("/sync", headers=AUTH)
             assert control.wake.is_set()
             assert await control.cycle() == "ok"
