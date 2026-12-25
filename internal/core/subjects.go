@@ -250,7 +250,7 @@ func (c *Core) render(ctx context.Context, x q, lang, text string, names bool) (
 	})
 	// One subject is often tracked in pieces: "Anna and Anna" is one Anna.
 	for _, p := range said {
-		for _, joint := range []string{" and ", " і ", " та ", ", "} {
+		for _, joint := range []string{" and ", " і ", " та ", ", ", ", and "} {
 			for strings.Contains(out, p+joint+p) {
 				out = strings.ReplaceAll(out, p+joint+p, p)
 			}
