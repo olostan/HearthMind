@@ -19,6 +19,7 @@ class Config:
     request_interval_s: float = 2.0
     min_free_bytes: int = 20 * 1024**3
     max_downloads_per_cycle: int = 500
+    download_days: int = 3  # only recordings this recent are fetched; 0 means all
     control_port: int = 18092  # loopback only, used by `serve`
     control_token_file: Path | None = None
 
@@ -26,6 +27,11 @@ class Config:
     def allowlist_path(self) -> Path:
         """Cameras chosen in the web app; replaces `cameras` when present."""
         return self.state_dir / "allowlist.json"
+
+    @property
+    def days_path(self) -> Path:
+        """Chosen in the web app; replaces `download_days` when present."""
+        return self.state_dir / "days.json"
 
     @property
     def auto_flag(self) -> Path:
@@ -59,6 +65,8 @@ class Config:
         cfg = cls(**raw)
         if cfg.allowlist_path.is_file():
             cfg.cameras = tuple(json.loads(cfg.allowlist_path.read_text()))
+        if cfg.days_path.is_file():
+            cfg.download_days = int(json.loads(cfg.days_path.read_text()))
         return cfg
 
     def ensure_dirs(self) -> None:

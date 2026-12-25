@@ -66,11 +66,20 @@ function Downloads({ ring }: { ring: RingStatus }) {
   const { t, dateTime } = useI18n();
   const start = useAction(() => api('/ring/download', { method: 'POST' }), AFFECTED);
   const auto = useAction((on: boolean) => api('/ring/auto', { method: 'PUT', body: { auto: on } }), AFFECTED);
+  const days = useAction((n: number) => api('/ring/days', { method: 'PUT', body: { days: n } }), AFFECTED);
   const count = (...states: string[]) => states.reduce((n, s) => n + (ring.events[s] ?? 0), 0);
   return <>
     <p role="status">{t('setup.counts', {
-      done: count('ACKNOWLEDGED', 'READY'), waiting: count('DISCOVERED', 'DOWNLOADING'), failed: count('FAILED', 'UNAVAILABLE'),
+      done: count('ACKNOWLEDGED', 'READY'), waiting: ring.waiting, failed: count('FAILED', 'UNAVAILABLE'),
     })}</p>
+    {ring.older > 0 && <p className="muted">{t('setup.older', { n: ring.older })}</p>}
+    <Field label={t('setup.days')}>
+      <select value={ring.days} disabled={days.isPending} onChange={(e) => days.mutate(Number(e.target.value))}>
+        {[...new Set([1, 3, 7, 30, 0, ring.days])].map((n) => <option key={n} value={n}>{n === 0 ? t('setup.days.all') : t('setup.days.n', { n })}</option>)}
+      </select>
+    </Field>
+    <p className="muted">{t('setup.days.note', { batch: ring.batch })}</p>
+    <ActionStatus m={days} />
     {ring.last_cycle_at && <p className="muted">{t('setup.lastRun', { at: dateTime(ring.last_cycle_at), status: ring.status })}</p>}
     {ring.blocked && <p className="notice warn">{t('setup.blocked')}</p>}
     {ring.allowed.length === 0 && <p>{t('setup.chooseFirst')}</p>}

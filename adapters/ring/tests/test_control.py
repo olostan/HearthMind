@@ -62,6 +62,10 @@ def test_setup_through_the_control_interface(tmp_path):
             status = await (await http.get("/status", headers=AUTH)).json()
             assert status["authenticated"] and not status["auto"] and not status["syncing"]
             assert status["last_cycle_at"] == ""
+            assert status["days"] == 3 and status["waiting"] == 0
+            assert (await http.put("/days", json={"days": -1}, headers=AUTH)).status == 422
+            await http.put("/days", json={"days": 7}, headers=AUTH)
+            assert Config.load(config).download_days == 7
             await http.post("/sync", headers=AUTH)
             assert control.wake.is_set()
             assert await control.cycle() == "ok"

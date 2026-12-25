@@ -7,6 +7,7 @@ import logging
 import random
 import time
 from datetime import UTC, datetime, timedelta
+from itertools import zip_longest
 
 from .client import AuthRequired, Client, NotAvailable, ProviderError
 from .config import Config
@@ -126,9 +127,19 @@ class Syncer:
     def _backoff(self, attempts: int) -> float:
         return self._clock() + min(6 * 3600, 60 * 2 ** min(attempts, 10)) * random.uniform(0.8, 1.2)
 
-    async def download_due(self, ref: str, budget: int) -> int:
+    def since(self) -> str:
+        """Start of the download window; empty when everything is wanted."""
+        if self.cfg.download_days <= 0:
+            return ""
+        cutoff = self._clock() - self.cfg.download_days * 86400
+        return rfc3339(datetime.fromtimestamp(cutoff, UTC))
+
+    async def download_due(self, budget: int) -> int:
+        """Newest first, taking turns between cameras so that none takes the whole batch."""
+        since = self.since()
+        queues = [self.ledger.due(ref, self._clock(), since) for ref in self.cfg.cameras]
         used = 0
-        for row in self.ledger.due(ref, self._clock()):
+        for row in (r for turn in zip_longest(*queues) for r in turn if r is not None):
             if used >= budget or self.disabled():
                 break
             if self.spool.free_bytes() < self.cfg.min_free_bytes:
@@ -211,19 +222,21 @@ class Syncer:
             return "disabled"
         if not self.cfg.cameras:
             return "no_cameras_allowed"
-        status = "ok"
-        budget = self.cfg.max_downloads_per_cycle
-        for ref in self.cfg.cameras:
-            try:
+        status, scans = "ok", []
+        try:
+            for ref in self.cfg.cameras:
                 window_from, window_to, error = await self.enumerate_camera(ref)
-                # Pending downloads are retried even when enumeration failed.
-                budget -= await self.download_due(ref, budget)
-            except AuthRequired:
+                scans.append((ref, window_from, window_to, error))
+                if error:
+                    status = "degraded"
+            # Pending downloads are retried even when enumeration failed.
+            await self.download_due(self.cfg.max_downloads_per_cycle)
+        except AuthRequired:
+            for ref in self.cfg.cameras:
                 self._report(ref, None, None, "authentication")
-                return "auth_required"
-            self._report(ref, window_from, window_to, error)
-            if error:
-                status = "degraded"
+            return "auth_required"
+        for scan in scans:
+            self._report(*scan)
         if self.ledger.meta("blocked") == "disk_low":
             status = "disk_low"
         return status

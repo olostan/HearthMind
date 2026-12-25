@@ -105,10 +105,10 @@ class Ledger:
             args.append(camera_ref)
         return self.db.execute(q + " ORDER BY start, event_id", args).fetchall()
 
-    def due(self, camera_ref: str, now: float):
-        """Oldest first: those are the closest to expiring at the provider."""
-        return [r for r in self.by_state(*PENDING, camera_ref=camera_ref)
-                if r["next_attempt_at"] <= now]
+    def due(self, camera_ref: str, now: float, since: str = ""):
+        """Newest first: recent recordings are the ones the household wants to see."""
+        return [r for r in reversed(self.by_state(*PENDING, camera_ref=camera_ref))
+                if r["next_attempt_at"] <= now and (r["start"] or since) >= since]
 
     def window(self, camera_ref: str, start_from: str, start_to: str):
         return self.db.execute(

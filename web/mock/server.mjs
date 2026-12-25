@@ -257,7 +257,8 @@ function api(req, res, url, body) {
   if (p === '/setup/backup') { db.backup = body.dir; return send(200, { key: 'AGE-SECRET-KEY-SYNTHETIC' }); }
   if (p.startsWith('/ring')) {
     const ring = db.ring ??= { authenticated: false, auto: false, cameras: [{ ref: '123', name: 'Front door', has_subscription: true, selected: false, identity: false }] };
-    if (p === '/ring') return send(200, { configured: true, authenticated: ring.authenticated, status: 'ok', syncing: false, auto: ring.auto, disabled: false, blocked: '', last_cycle_at: '', allowed: ring.cameras.filter((c) => c.selected).map((c) => c.ref), events: {} });
+    if (p === '/ring') return send(200, { configured: true, authenticated: ring.authenticated, status: 'ok', syncing: false, auto: ring.auto, disabled: false, blocked: '', last_cycle_at: '', days: ring.days ?? 3, batch: 30, waiting: 0, older: 0, allowed: ring.cameras.filter((c) => c.selected).map((c) => c.ref), events: {} });
+    if (p === '/ring/days') { ring.days = body.days; return send(200, {}); }
     if (p === '/ring/login') { const b = body; if (b.code) ring.authenticated = true; return send(200, { result: b.code ? 'ok' : 'need_code' }); }
     if (p === '/ring/cameras' && req.method === 'GET') return send(200, { items: ring.cameras });
     if (p === '/ring/cameras') { ring.cameras = body.cameras; return send(200, {}); }

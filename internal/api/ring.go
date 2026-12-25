@@ -75,6 +75,10 @@ type ringStatus struct {
 	LastCycleAt   string         `json:"last_cycle_at"`
 	Allowed       []string       `json:"allowed"`
 	Events        map[string]int `json:"events"`
+	Days          int            `json:"days"`
+	Batch         int            `json:"batch"`
+	Waiting       int            `json:"waiting"`
+	Older         int            `json:"older"`
 }
 
 type ringCamera struct {
@@ -211,6 +215,18 @@ func (s *Server) ringRoutes(admin func(string, handler)) {
 
 	admin("POST /api/v1/ring/download", func(_ http.ResponseWriter, r *http.Request, _ session) (any, error) {
 		return map[string]any{}, s.ringDo(r.Context(), "POST", "/sync", nil, nil)
+	})
+	admin("PUT /api/v1/ring/days", func(w http.ResponseWriter, r *http.Request, _ session) (any, error) {
+		var in struct {
+			Days int `json:"days"`
+		}
+		if err := body(w, r, &in); err != nil {
+			return nil, err
+		}
+		if in.Days < 0 || in.Days > 3650 {
+			return nil, fmt.Errorf("%w: days must be between 0 and 3650", core.ErrInvalid)
+		}
+		return map[string]any{}, s.ringDo(r.Context(), "PUT", "/days", in, nil)
 	})
 	admin("PUT /api/v1/ring/auto", func(w http.ResponseWriter, r *http.Request, _ session) (any, error) {
 		var in struct {

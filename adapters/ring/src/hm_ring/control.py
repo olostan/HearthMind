@@ -62,6 +62,7 @@ class Control:
             web.get("/cameras", self.cameras),
             web.put("/cameras", self.allow),
             web.put("/auto", self.auto),
+            web.put("/days", self.days),
             web.post("/sync", self.sync),
         ])
         return app
@@ -73,8 +74,21 @@ class Control:
             raise web.HTTPUnauthorized()
         return await handler(request)
 
+    def _backlog(self) -> tuple[int, int]:
+        """(waiting inside the download window, older recordings left at Ring)."""
+        since = Syncer(self.cfg, None, self.ledger, None).since()
+        rows = [r for r in self.ledger.by_state("DISCOVERED", "DOWNLOADING")
+                if r["camera_ref"] in self.cfg.cameras]
+        inside = sum((r["start"] or since) >= since for r in rows)
+        return inside, len(rows) - inside
+
     async def status(self, _):
+        waiting, older = self._backlog()
         return web.json_response({
+            "days": self.cfg.download_days,
+            "batch": self.cfg.max_downloads_per_cycle,
+            "waiting": waiting,
+            "older": older,
             "authenticated": self.cfg.token_path.is_file()
             and self.ledger.meta("status") != "auth_required",
             "status": self.ledger.meta("status", "never_run"),
@@ -126,6 +140,14 @@ class Control:
             self.wake.set()
         else:
             self.cfg.auto_flag.unlink(missing_ok=True)
+        return web.json_response({})
+
+    async def days(self, request):
+        days = (await request.json()).get("days")
+        if type(days) is not int or not 0 <= days <= 3650:
+            raise web.HTTPUnprocessableEntity()
+        write_json(self.cfg.days_path, days, mode=0o600)
+        self.cfg.download_days = days
         return web.json_response({})
 
     async def sync(self, _):

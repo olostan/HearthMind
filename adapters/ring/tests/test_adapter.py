@@ -72,7 +72,7 @@ class Fake:
 @pytest.fixture
 def env(tmp_path, clip):
     cfg = Config(spool_dir=tmp_path / "spool", state_dir=tmp_path / "state", cameras=("cam1",),
-                 page_size=2, request_interval_s=0, min_free_bytes=0)
+                 page_size=2, request_interval_s=0, min_free_bytes=0, download_days=0)
     cfg.ensure_dirs()
     fake, ledger, spool = Fake(clip), Ledger(cfg.ledger_path), Spool(cfg.spool_dir)
 
@@ -112,13 +112,26 @@ def test_backfill_paginates_and_keeps_identical_bytes_distinct(env):
     _, fake, ledger, spool, s = env
     assert run(s) == "ok"
     assert len(bundles(spool)) == 5
-    assert fake.downloads == ["1000", "1001", "1002", "1003", "1004"]  # oldest first
+    assert fake.downloads == ["1004", "1003", "1002", "1001", "1000"]  # newest first
     meta = json.loads((spool.ready / bundles(spool)[0] / "meta.json").read_text())
     assert meta["provider"] == "ring" and meta["time_basis"] == "provider"
     assert meta["size"] > 0 and len(meta["sha256"]) == 64
     report = scans(spool)[-1]
     assert report["completed"] and [e["state"] for e in report["events"]] == ["ready"] * 5
     assert ledger.camera("cam1")["backfill_complete"] == 1
+
+
+def test_only_recent_recordings_newest_first_with_cameras_taking_turns(env):
+    cfg, fake, ledger, _, s = env
+    cfg.cameras, cfg.download_days, cfg.max_downloads_per_cycle = ("cam1", "cam2"), 1, 4
+    # Events are at T0+0h..4h, so a day before T0+26h leaves 1002..1004 in the window.
+    s._clock = lambda: (T0 + timedelta(hours=26)).timestamp()
+    assert run(s) == "ok"
+    assert fake.downloads == ["1004", "1004", "1003", "1003"]
+    assert ledger.counts() == {"READY": 4, "DISCOVERED": 6}  # the rest is remembered
+    cfg.download_days = 0  # widening the window later picks up the older ones
+    assert run(s) == "ok"
+    assert fake.downloads[4:] == ["1002", "1002", "1001", "1001"]
 
 
 def test_receipts_acknowledge_and_rescan_is_idempotent(env):
