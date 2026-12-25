@@ -77,6 +77,18 @@ for p in workers:workers adapters/ring:ring; do
     "$uv" sync --project "$lib/src/${p%:*}" --frozen --no-dev --no-editable
 done
 
+# A worker configured for the GPU needs the CUDA wheels again after every sync. The GPU
+# ONNX Runtime shares files with the CPU one, so it must be installed last.
+if grep -qs '^HM_DEVICE=cuda$' "$etc/worker.env"; then
+  run env UV_PROJECT_ENVIRONMENT="$lib/venv-workers" UV_PYTHON_INSTALL_DIR="$lib/python" \
+    "$uv" sync --project "$lib/src/workers" --frozen --no-dev --no-editable --extra cuda
+  ort=1.32.0
+  [ $dry = 1 ] || ort=$("$lib/venv-workers/bin/python" -I -c \
+    'from importlib.metadata import version; print(version("onnxruntime-gpu"))')
+  run "$uv" pip install --python "$lib/venv-workers/bin/python" --reinstall --no-deps \
+    "onnxruntime-gpu==$ort"
+fi
+
 lock="$lib/src/workers/models.lock.json"
 if [ $fetch = 1 ]; then
   run env HM_MODEL_DIR="$models" HM_MODEL_LOCK="$lock" "$lib/venv-workers/bin/hm-models" fetch

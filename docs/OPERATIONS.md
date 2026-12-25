@@ -20,8 +20,11 @@ After a model change, update `processors.*.model_rev` in
 `/etc/hearthmind/hearthmind.yaml` (`hm-models revs` prints the values). Jobs are
 only given to a worker that loaded the configured revision.
 
-GPU inference is optional and needs a second install step the script does not
-perform; see `workers/README.md`. Model licences and attributions are in
+GPU inference is optional. `install.sh` needs a second install step it does not
+perform (see `workers/README.md`). `install-user.sh` performs it when
+`~/.config/hearthmind/worker.env` contains the line `HM_DEVICE=cuda`; put
+`HM_COORDINATOR=resource-leased` and `HM_GPU_RESOURCE=gpu0` or `gpu1` there too,
+then run the installer again. Model licences and attributions are in
 `THIRD_PARTY_NOTICES.md`.
 
 ## User-level install (no root)
