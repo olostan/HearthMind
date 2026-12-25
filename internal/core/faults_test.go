@@ -126,3 +126,32 @@ func TestFailedEvidenceWriteKeepsTheBundle(t *testing.T) {
 		t.Fatal("ingested below the reserved space")
 	}
 }
+
+// Originals move to another volume and still verify.
+func TestMoveToAnotherVolume(t *testing.T) {
+	ctx := context.Background()
+	c, cfg, dir := faultWorld(t)
+	archive := filepath.Join(dir, "archive")
+	cfg.Volumes = append(cfg.Volumes, config.Volume{Name: "archive", Path: archive})
+	c, err := core.New(cfg, c.DB)
+	ok(t, err)
+	ok(t, c.Files.Init("archive"))
+	src := put(t, filepath.Join(dir, "a.mp4"), 0)
+	at := time.Now().Add(-time.Hour)
+	_, err = c.ImportFile(src, "front", &at)
+	ok(t, err)
+	_, err = c.IngestSpool(ctx)
+	ok(t, err)
+	n, err := c.MoveToVolume(ctx, "t", "archive", 10)
+	ok(t, err)
+	checked, problems, err := c.Verify(ctx, false)
+	ok(t, err)
+	if n != 1 || checked != 1 || len(problems) != 0 {
+		t.Fatal(n, checked, problems)
+	}
+	left, err := filepath.Glob(filepath.Join(cfg.Volumes[0].Path, "library", "*", "*", "*", "*", "*"))
+	ok(t, err)
+	if len(left) != 0 {
+		t.Fatal("source copies left:", left)
+	}
+}
