@@ -7,9 +7,10 @@ import { CATEGORIES, Identity, Player, useCategory, type Seek } from '../compone
 import { ActionStatus, Card, ConfirmButton, Field, Loaded, Page, useAction } from '../components/ui';
 import { useI18n } from '../i18n';
 import { useSession } from '../Shell';
+import { Actions as ClaimedActions, Interactions, Revisions, Sounds } from '../components/clipextra';
 import { offset, percent } from '../lib/format';
 
-const AFFECTED = ['asset', 'timeline', 'review', 'episodes', 'episode', 'entity', 'entities', 'search', 'digest', 'state'];
+const AFFECTED = ['asset', 'timeline', 'review', 'episodes', 'episode', 'entity', 'entities', 'search', 'digest', 'state', 'revisions', 'coverage', 'chat-sessions'];
 
 export interface CorrectionBody { type: 'identity' | 'category' | 'reject_identity'; track_id: string; entity_id: string | null; category?: string; expected_revision?: number }
 export const useCorrection = () => useAction((body: CorrectionBody) => api('/corrections', { method: 'POST', body }), AFFECTED);
@@ -88,6 +89,7 @@ function Detail({ clip, startMs }: { clip: ClipDetail; startMs: number }) {
         <p className="muted">{t('clip.descriptionInferred', { model: d.model })}</p>
       </div>)}
     </Card>
+    <ClaimedActions clip={clip} at={at} />
     <Card title={t('clip.tracks')}>
       {clip.tracks.length === 0 ? <p>{t('clip.noTracks')}</p> : <ul className="plain">
         {clip.tracks.map((tr) => <li key={tr.id} className="item">
@@ -105,11 +107,17 @@ function Detail({ clip, startMs }: { clip: ClipDetail; startMs: number }) {
         </li>)}
       </ul>}
     </Card>
+    <Interactions clip={clip} at={at} />
+    <Sounds clip={clip} at={at} />
     <Card title={t('clip.transcript')}>
+      {clip.transcripts.some((s) => s.speaker) && <p className="muted">{t('clip.speaker.help')}</p>}
       {clip.transcripts.length === 0 ? <p>{t('clip.noTranscript')}</p> : <ul className="plain">
-        {clip.transcripts.map((s, i) => <li key={i}>{at(s.start_ms)} <span lang={s.language ?? undefined}>{s.text}</span></li>)}
+        {clip.transcripts.map((s, i) => <li key={i}>
+          {at(s.start_ms)} {s.speaker && <span className="chip">{t('clip.speaker', { label: s.speaker })}</span>} <span lang={s.language ?? undefined}>{s.text}</span>
+        </li>)}
       </ul>}
     </Card>
+    <Revisions assetId={clip.asset_id} />
     <Card>
       <details>
         <summary>{t('clip.provenance')}</summary>

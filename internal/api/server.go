@@ -472,7 +472,7 @@ func (s *Server) Handler() http.Handler {
 		return list(c.Coverage(ctx(r), start.UnixMilli(), end.UnixMilli(), q.Get("camera")))
 	})
 	h("GET /api/v1/assets/{id}/revisions", func(_ http.ResponseWriter, r *http.Request, _ session) (any, error) {
-		return list(c.Revisions(ctx(r), id(r)))
+		return list(c.Revisions(ctx(r), id(r), s.lang(r)))
 	})
 	a("POST /api/v1/reprocess", func(w http.ResponseWriter, r *http.Request, ses session) (any, error) {
 		var in core.BatchReprocess

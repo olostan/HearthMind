@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router';
 import { api } from '../api/client';
 import type { List, Note, NoteKind, Supply } from '../api/types';
 import { ActionStatus, Card, Field, Loaded, Modal, Page, useAction } from '../components/ui';
@@ -34,8 +35,8 @@ function NoteForm({ note, onDone }: { note?: Note; onDone?: () => void }) {
 }
 
 export function Supplies() {
-  const { t, dateTime } = useI18n();
-  const supplies = useQuery({ queryKey: ['supplies'], queryFn: () => api<List<Supply>>('/supplies') });
+  const { t, lang, dateTime } = useI18n();
+  const supplies = useQuery({ queryKey: ['supplies', lang], queryFn: () => api<List<Supply>>(`/supplies?language=${lang}`) });
   const notes = useQuery({ queryKey: ['notes'], queryFn: () => api<List<Note>>('/notes') });
   const [editing, setEditing] = useState<Note | null>(null);
   return <Page title={t('nav.supplies')}>
@@ -43,6 +44,7 @@ export function Supplies() {
       <div>
         <Card title={t('supplies.title')}>
           <p className="muted">{t('supplies.intro')}</p>
+          <p><Link to="/receipts">{t('supplies.receipts')}</Link></p>
           <Loaded q={supplies}>{(l) => l.items.length === 0 ? <p>{t('supplies.empty')}</p> : <ul className="plain">
             {l.items.map((s) => <li key={s.name} className="item">
               <strong>{s.name}</strong>: <span className={`chip supply-${s.status}`}>{t(`supply.${s.status}`)}</span>

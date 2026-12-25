@@ -49,6 +49,18 @@ export function dayEnd(date: string): string | undefined {
 export function today(now = new Date()): string {
   return new Date(wallClock(now.getTime())).toISOString().slice(0, 10);
 }
+/** The instant at which the household clock reads `HH:MM` on a given day. */
+export function atTime(date: string, time: string): string {
+  const [h, m] = time.split(':').map(Number);
+  return instant(date, h, m, 0, 0);
+}
+/** Base64url (as used for push keys) to bytes. */
+export function base64UrlBytes(s: string): Uint8Array<ArrayBuffer> {
+  const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(s.length / 4) * 4, '='));
+  const out = new Uint8Array(new ArrayBuffer(bin.length));
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
 /** Parses "name, quantity" lines. */
 export function parseItems(text: string): { name: string; quantity_text?: string }[] {
   return text.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {

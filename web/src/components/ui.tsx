@@ -64,7 +64,12 @@ export function Modal({ title, onClose, children, sheet }: { title: string; onCl
     const d = ref.current!;
     const opener = document.activeElement as HTMLElement | null;
     d.showModal();
-    return () => { d.close(); opener?.focus(); };
+    return () => {
+      d.close();
+      // The opener may be gone (its item was deleted): keep focus in the page.
+      if (opener?.isConnected) opener.focus();
+      else document.getElementById('main')?.focus();
+    };
   }, []);
   return <dialog ref={ref} className={sheet ? 'sheet' : ''} aria-labelledby={id}
     onCancel={(e) => { e.preventDefault(); onClose(); }}>

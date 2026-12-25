@@ -173,12 +173,18 @@ Clip        {asset_id,camera_id,camera_name,start:null|time,time_basis,duration_
              media_url:null|str,categories:[str],identities:[IdentityRef],description:null|str,episode_id:null|uuid}
 IdentityRef {entity_id:null|uuid,name:null|str,confidence:0..1,certainty:"confirmed"|"likely"|"possible"|"unknown"}
 Track       {id,category,start_ms,end_ms,confidence,identities:[IdentityRef],revision,boxes:[…]}
+Asset       Clip + {tracks:[Track],transcripts:[{start_ms,end_ms,text,language,speaker:null|"S1"}],
+             descriptions:[{id,language,text,origin,model,actions:[{actor_category,action,start_ms,end_ms,uncertain}]}],
+             provenance:[{processor,version,model_rev,finished_at,status}],
+             interactions:[{kind,subject_track_id,object_track_id,start_ms,end_ms,confidence}],
+             sounds:[{start_ms,end_ms,label,confidence}]}
 Entity      {id,kind,name,aliases:[…],samples:int}
 Coverage    {camera_id,camera_name,from,to,kind:"enumerated"|"gap"|"unavailable"|"disabled"|"paused"|"unprocessed",detail}
 Evidence    {asset_id,start_ms,end_ms,camera_name,time}
 Statement   {text,origin:"observed"|"inferred"|"user_said"|"unknown",confidence:null|number,evidence:[Evidence],note_ids:[…]}
 CoverageSummary {from,to,cameras:[name],clips_total,clips_processed,limitations:[str]}
-Belief      {entity_id,name,value,camera_name,location,observed_at,confidence,status:"current"|"stale"|"unknown",evidence:[Evidence]}
+Belief      {entity_id,name,value,camera_name:null|str,location,observed_at,confidence,status:"current"|"stale"|"unknown",
+             basis:"observed"|"inferred"|"user_said"|"unknown",evidence:[Evidence]}
 Answer      {session_id,mode:"deterministic"|"llm_routed"|"cloud_routed",intent,language,statements:[Statement],
              coverage:CoverageSummary|null,unsupported:null|str,
              proposal:null|{type,track_id,entity_id,description}}

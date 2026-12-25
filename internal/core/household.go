@@ -255,6 +255,14 @@ type Transparency struct {
 	LocalModelServer bool `json:"local_model_server"`
 }
 
+// slices0 makes an empty list encode as [] rather than null.
+func slices0[S ~[]E, E any](s S) S {
+	if s == nil {
+		return S{}
+	}
+	return s
+}
+
 // Transparency reports the effective configuration, not the intended one.
 func (c *Core) Transparency(ctx context.Context) (t Transparency, err error) {
 	cams, err := c.Cameras(ctx)
@@ -265,6 +273,7 @@ func (c *Core) Transparency(ctx context.Context) (t Transparency, err error) {
 	if err != nil {
 		return t, err
 	}
+	t.Cameras, t.Subjects = slices0(t.Cameras), slices0(t.Subjects)
 	for _, cam := range cams {
 		steps := []string{}
 		for _, p := range []string{"probe", "perceive", "transcribe", "identify", "describe"} {

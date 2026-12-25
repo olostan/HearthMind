@@ -13,9 +13,10 @@ function Beliefs({ title, items }: { title: string; items: Belief[] }) {
   return <>
     <h3>{title}</h3>
     <ul>{items.map((b, i) => <li key={i}>
+      {b.basis && b.status !== 'unknown' && <><span className={`origin origin-${b.basis}`}>{t(`origin.${b.basis}`)}</span>{' '}</>}
       <strong>{b.name}</strong>: {b.status === 'unknown' ? t('common.unknown')
         : typeof b.value === 'string' ? b.value : [b.camera_name, b.location].filter(Boolean).join(', ')}
-      <span className="muted"> · {t(`belief.${b.status}`)} · {dateTime(b.observed_at)} · {t('common.confidence', { pct: percent(b.confidence) })}</span>
+      <span className="muted"> · {t(`belief.${b.status}`)} · {dateTime(b.observed_at)}{b.status !== 'unknown' && b.basis !== 'user_said' && ` · ${t('common.confidence', { pct: percent(b.confidence) })}`}</span>
       <EvidenceLinks evidence={b.evidence} />
     </li>)}</ul>
   </>;

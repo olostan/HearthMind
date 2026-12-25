@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { invalidationsFor, parseEvent } from './api/events';
 import type { Session } from './api/types';
@@ -21,12 +21,20 @@ export const NAV: { to: string; key: Key; primary?: boolean }[] = [
   { to: '/search', key: 'nav.search' },
   { to: '/people', key: 'nav.people' },
   { to: '/supplies', key: 'nav.supplies' },
+  { to: '/receipts', key: 'nav.receipts' },
+  { to: '/notifications', key: 'nav.notifications' },
   { to: '/system', key: 'nav.system' },
   { to: '/privacy', key: 'nav.privacy' },
 ];
 
 export function LanguageSelect() {
   const { lang, setLang, t } = useI18n();
+  const qc = useQueryClient();
+  const shown = useRef(lang);
+  // Server-written text must be fetched again in the new language.
+  useEffect(() => {
+    if (shown.current !== lang) { shown.current = lang; void qc.invalidateQueries(); }
+  }, [lang, qc]);
   return <label className="field lang"><span>{t('app.language')}</span>
     <select value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
       <option value="en">English</option>
@@ -86,6 +94,14 @@ export function Shell() {
   const [more, setMore] = useState(false);
   const main = useRef<HTMLElement>(null);
   const first = useRef(true);
+  const navigate = useNavigate();
+  const moreButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const on = (e: MessageEvent) => { if (e.data?.type === 'open-notifications') navigate('/notifications'); };
+    navigator.serviceWorker.addEventListener('message', on);
+    return () => navigator.serviceWorker.removeEventListener('message', on);
+  }, [navigate]);
   useEffect(() => {
     setMore(false);
     if (first.current) { first.current = false; return; }
@@ -93,14 +109,16 @@ export function Shell() {
   }, [location.pathname]);
   return <div className="shell">
     <a href="#main" className="skip">{t('app.skip')}</a>
-    <nav aria-label={t('nav.main')}>
+    <nav aria-label={t('nav.main')} onKeyDown={(e) => {
+      if (e.key === 'Escape' && more) { setMore(false); moreButton.current?.focus(); }
+    }}>
       <span className="brand">HearthMind</span>
       <ul>
         {NAV.map((n) => <li key={n.to} className={n.primary ? 'primary-item' : `secondary-item ${more ? 'open' : ''}`}>
           <NavLink to={n.to} end={n.to === '/'}>{t(n.key)}</NavLink>
         </li>)}
         <li className="more-item">
-          <button type="button" aria-expanded={more} onClick={() => setMore(!more)}>{t('nav.more')}</button>
+          <button type="button" ref={moreButton} aria-expanded={more} onClick={() => setMore(!more)}>{t('nav.more')}</button>
         </li>
       </ul>
       <div className={`account ${more ? 'open' : ''}`}>

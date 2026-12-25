@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -29,6 +30,13 @@ func TestSubjectRestrictionsStatementsAndTransparency(t *testing.T) {
 	w.call("GET", "/api/v1/state", nil, 200, &state)
 	if len(state.LastSeen) != 1 || state.LastSeen[0].Value != "porch" || state.LastSeen[0].Basis != "user_said" {
 		t.Fatalf("%+v", state)
+	}
+
+	for _, q := range []string{"where was Courier?", "who is at home?"} {
+		a := w.ask(q)
+		if len(a.Statements) != 1 || a.Statements[0].Origin != "user_said" || !strings.Contains(a.Statements[0].Text, "porch") {
+			t.Fatalf("%q: %+v", q, a)
+		}
 	}
 
 	w.call("POST", url+"/promote", map[string]any{"name": "Sam"}, 202, nil)

@@ -126,7 +126,10 @@ func (c *Core) LastSeen(ctx context.Context) ([]Belief, error) {
 			return err
 		}
 		if at.Valid {
-			b.CameraName, b.Location, b.ObservedAt = &cam.String, &loc.String, c.atPtr(at)
+			b.Location, b.ObservedAt = &loc.String, c.atPtr(at)
+			if cam.Valid { // a stated location has no camera
+				b.CameraName = &cam.String
+			}
 			b.Confidence, b.Basis, b.at = conf.Float64, basis.String, at.Int64
 			b.Value, b.Status = cmpOr(loc.String, cam.String), "current"
 			if expires.Int64 < c.now() {

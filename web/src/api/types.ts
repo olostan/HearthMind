@@ -11,6 +11,8 @@ export type Point = [number, number];
 export interface Camera {
   id: string; slug: string; name: string; location: string | null; timezone: string;
   source_provider: string; source_ref: string | null; policy: Policy; masks: Point[][] | null;
+  /** 0 keeps originals forever. */
+  retain_days: number;
 }
 export type Certainty = 'confirmed' | 'likely' | 'possible' | 'unknown';
 export interface IdentityRef { entity_id: string | null; name: string | null; confidence: number; certainty: Certainty }
@@ -28,9 +30,18 @@ export interface Track {
 }
 export interface ClipDetail extends Clip {
   tracks: Track[];
-  transcripts: { start_ms: number; end_ms: number; text: string; language: string | null }[];
-  descriptions: { id: string; language: string; text: string; origin: 'inferred'; model: string }[];
+  transcripts: { start_ms: number; end_ms: number; text: string; language: string | null; speaker?: string | null }[];
+  descriptions: { id: string; language: string; text: string; origin: 'inferred'; model: string; actions?: Action[] | null }[];
   provenance: { processor: string; version: string; model_rev: string | null; finished_at: string | null; status: string }[];
+  interactions?: Interaction[] | null;
+  sounds?: Sound[] | null;
+}
+export interface Action { actor_category: string; action: string; start_ms: number; end_ms: number; uncertain: boolean }
+export interface Interaction { kind: string; subject_track_id: string; object_track_id: string; start_ms: number; end_ms: number; confidence: number }
+export interface Sound { start_ms: number; end_ms: number; label: string; confidence: number }
+export interface Revision {
+  run_id: string; processor: string; version: string; model_rev: string; status: 'current' | 'superseded' | 'invalidated' | string;
+  finished_at: string; categories: Record<string, number> | null; transcript: string; description: string;
 }
 export interface Coverage {
   camera_id: string; camera_name: string; from: string; to: string;
@@ -45,7 +56,7 @@ export interface CoverageSummary {
 }
 export interface Proposal { type: string; track_id: string; entity_id: string | null; description: string }
 export interface Answer {
-  session_id: string; mode: 'deterministic' | 'llm_routed'; intent: string; language: string;
+  session_id: string; mode: 'deterministic' | 'llm_routed' | 'cloud_routed'; intent: string; language: string;
   statements: Statement[]; coverage: CoverageSummary | null; unsupported: string | null; proposal: Proposal | null;
 }
 export interface Episode {
@@ -56,7 +67,12 @@ export type EntityKind = 'person' | 'pet' | 'visitor' | 'object';
 export interface Entity { id: string; kind: EntityKind; name: string; aliases: string[] | null; samples: number }
 export interface EntityDetail extends Entity {
   sightings: { asset_id: string; start: string | null; camera_name: string; confidence: number; certainty: Certainty }[];
+  sample_list?: Sample[] | null;
+  stated_locations?: { location: string; time: string; author: string }[] | null;
+  restrictions?: Restrictions;
 }
+export interface Sample { id: string; kind: string; asset_id: string; start_ms: number; end_ms: number; camera_name: string; time: string }
+export interface Restrictions { no_identify: boolean; no_routines: boolean }
 export interface ReviewItem {
   track_id: string; asset_id: string; category: string; start: string | null; camera_name: string; candidates: IdentityRef[];
 }
@@ -65,6 +81,7 @@ export interface SearchResult extends List<SearchItem> { mode: 'hybrid' | 'lexic
 export interface Belief {
   entity_id: string | null; name: string; value: unknown; camera_name: string | null; location: string | null;
   observed_at: string | null; confidence: number; status: 'current' | 'stale' | 'unknown'; evidence: Evidence[] | null;
+  basis?: 'user_said' | 'inferred' | 'unknown';
 }
 export interface State { presence: Belief[]; last_seen: Belief[] }
 export interface Pattern {
@@ -83,11 +100,11 @@ export interface Supply {
   since: string | null; note_ids: string[] | null; explanation: string;
 }
 export type Pause = 'none' | 'ingest' | 'analysis';
-export interface Privacy { pause: Pause; cameras: Camera[]; cloud: { enabled: boolean }; visitor_retention_hours: number | null }
+export interface Privacy { pause: Pause; cameras: Camera[]; cloud: CloudStatus; visitor_retention_hours: number | null }
 export interface System {
   version: string;
   jobs: { processor: string; state: string; count: number; blocked_reason: string | null; oldest_age_s: number | null }[];
-  storage: { volumes: { name: string; free_bytes: number; total_bytes: number; state: string }[]; assets: number; bytes: number };
+  storage: { volumes: { name: string; free_bytes: number; total_bytes: number; state: string; days_to_full?: number | null }[]; assets: number; bytes: number };
   adapter: { last_scan_at: string | null; last_error: string | null };
   compute: { coordinator: string; status: string };
   models: { role: string; status: string; model: string | null; detail: string | null }[];
@@ -97,5 +114,31 @@ export interface System {
 export interface Job {
   id: string; processor?: string; state?: string; asset_id?: string | null; attempts?: number;
   blocked_reason?: string | null; last_error?: string | null;
+}
+export interface CloudStatus { configured: boolean; enabled: boolean; provider: string; model: string }
+export interface CloudDispatch { at: string; model: string; sent: string }
+export interface Notification {
+  id: string; class: 'insight' | 'alert' | 'digest'; kind: string; ref: string; created_at: string; title: string;
+}
+export interface Preferences { quiet_from: string; quiet_to: string; muted: string[] | null; digest_time: string }
+export interface PushKey { enabled: boolean; public_key: string }
+export interface ReceiptLine { name: string; quantity_text?: string; price?: string; raw: string; low_confidence: boolean }
+export interface Receipt {
+  id: string; state: 'pending' | 'read' | 'confirmed' | 'failed'; items: ReceiptLine[] | null; purchased_at: string | null;
+  author: string; created_at: string; note_id: string | null;
+}
+export interface ChatSession { id: string; created_at: string; title: string }
+export interface ChatTurn { at: string; question: string; answer: Answer }
+export interface Transparency {
+  cameras: (Camera & { processing: string[] | null })[] | null;
+  subjects: ({ id: string; name: string; kind: EntityKind; samples: number } & Restrictions)[] | null;
+  retention: { visitor_retention_hours: number };
+  outbound: { push: boolean; cloud: CloudStatus };
+  backup: { configured: boolean; include_evidence: boolean };
+  local_model_server: boolean;
+}
+export interface ProcessorInfo {
+  name: string; version: string; model_rev: string; config_hash: string;
+  used: { version: string; model_rev: string; current_results: number; old_results: number }[] | null;
 }
 export interface ServerEvent { type: string; ref: string | null }

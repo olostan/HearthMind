@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { en, type Key } from './en';
 import { uk } from './uk';
 import { getZone } from '../lib/format';
+import { setApiLanguage } from '../api/client';
 
 export type Lang = 'en' | 'uk';
 export type { Key };
@@ -31,9 +32,13 @@ export function I18nProvider({ children, lang: forced }: { children: ReactNode; 
   const [lang, setLang] = useState<Lang>(forced ?? initialLang);
   useEffect(() => {
     document.documentElement.lang = lang;
+    // For the service worker, which cannot read localStorage.
+    if (typeof caches !== 'undefined') void caches.open('hm-prefs').then((c) => c.put('/__lang', new Response(lang))).catch(() => {});
     try { localStorage.setItem('hm_lang', lang); } catch { /* ignore */ }
   }, [lang]);
   const value = useMemo<I18n>(() => {
+    // Before any child query runs, so server-written text matches the interface.
+    setApiLanguage(lang);
     // Built on use: the household zone is only known after sign-in.
     const format = (o: Intl.DateTimeFormatOptions) => {
       const cache = new Map<string | undefined, Intl.DateTimeFormat>();

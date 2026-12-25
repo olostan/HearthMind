@@ -5,6 +5,7 @@ import { ActionStatus, Card, Loaded, Page, useAction } from '../components/ui';
 import { useI18n } from '../i18n';
 import { useSession } from '../Shell';
 import { age, bytes } from '../lib/format';
+import { BatchReprocess, CoverageCard, Processors } from '../components/operations';
 
 export function SystemPage() {
   const { t, dateTime } = useI18n();
@@ -48,6 +49,7 @@ export function SystemPage() {
           <p>{t('system.assets', { n: s.storage.assets, size: bytes(s.storage.bytes) })}</p>
           <ul>{s.storage.volumes.map((v) => <li key={v.name}>
             <strong>{v.name}</strong> · {v.state} · {t('system.free', { free: bytes(v.free_bytes), total: bytes(v.total_bytes) })}
+            <span className="block">{v.days_to_full == null ? t('system.daysUnknown') : t('system.daysToFull', { n: v.days_to_full })}</span>
             {v.total_bytes > 0 && <meter className="block" aria-label={v.name} min={0} max={v.total_bytes} value={v.total_bytes - v.free_bytes} />}
           </li>)}</ul>
         </Card>
@@ -64,5 +66,8 @@ export function SystemPage() {
         <p className="muted">{t('system.version', { v: s.version })}</p>
       </div>
     </div>}</Loaded>
+    <CoverageCard />
+    <Processors />
+    {admin && <BatchReprocess />}
   </Page>;
 }

@@ -12,8 +12,8 @@ const at = (min) => new Date(Date.now() - min * 60_000).toISOString();
 function fresh() {
   const policy = { capture: true, analysis: true, identity: true, audio: false, describe: true, export: false, cloud_text: false };
   const cameras = [
-    { id: 'c1', slug: 'front', name: 'Front door', location: 'Entrance', timezone: 'Europe/Kyiv', source_provider: 'ring', source_ref: 'r1', policy, masks: [] },
-    { id: 'c2', slug: 'yard', name: 'Yard', location: 'Garden', timezone: 'Europe/Kyiv', source_provider: 'manual', source_ref: null, policy: { ...policy, identity: false }, masks: [] },
+    { id: 'c1', slug: 'front', name: 'Front door', location: 'Entrance', timezone: 'Europe/Kyiv', source_provider: 'ring', source_ref: 'r1', policy, masks: [], retain_days: 0 },
+    { id: 'c2', slug: 'yard', name: 'Yard', location: 'Garden', timezone: 'Europe/Kyiv', source_provider: 'manual', source_ref: null, policy: { ...policy, identity: false }, masks: [], retain_days: 30 },
   ];
   const clip = (id, cam, min, extra = {}) => ({
     asset_id: id, camera_id: cam.id, camera_name: cam.name, start: at(min), time_basis: 'provider', duration_ms: 8000, state: 'AVAILABLE',
@@ -28,7 +28,19 @@ function fresh() {
   ];
   return {
     cameras, clips, pause: 'none', corrections: [], notes: [], dismissed: new Set(),
-    entities: [{ id: 'e1', kind: 'person', name: 'Alex', aliases: ['Олекса'], samples: 3 }, { id: 'e2', kind: 'pet', name: 'Rex', aliases: [], samples: 1 }],
+    entities: [{ id: 'e1', kind: 'person', name: 'Alex', aliases: ['Олекса'], samples: 2 }, { id: 'e2', kind: 'pet', name: 'Rex', aliases: [], samples: 1 },
+      { id: 'e3', kind: 'visitor', name: 'Visitor 1', aliases: [], samples: 0 }],
+    samples: { e1: [{ id: 's1', kind: 'face', asset_id: 'a1', start_ms: 2000, end_ms: 4000, camera_name: 'Front door', time: clips[0].start },
+      { id: 's2', kind: 'body', asset_id: 'a1', start_ms: 2000, end_ms: 6000, camera_name: 'Front door', time: clips[0].start }] },
+    restrictions: {}, locations: {},
+    receipts: [{ id: 'r1', state: 'read', author: 'admin', created_at: at(20), purchased_at: null, note_id: null, items: [
+      { name: 'milk', quantity_text: '1', price: '42.90', raw: 'MILK 2.5% 42.90', low_confidence: false },
+      { name: 'br3ad', price: '30.00', raw: 'BR3AD 30.00', low_confidence: true }] }],
+    chats: [{ id: 'h1', created_at: at(300), turns: [{ at: at(300), question: 'did the dog bark?', answer: {
+      session_id: 'h1', mode: 'cloud_routed', intent: 'sounds', language: 'en', statements: [{ text: 'A dog barking was heard in the yard.', origin: 'observed', confidence: 0.6, evidence: [] }],
+      coverage: null, unsupported: null, proposal: null } }] }],
+    subscriptions: [], preferences: { quiet_from: '22:00', quiet_to: '08:00', muted: [], digest_time: '' },
+    cloud: { configured: true, enabled: false, provider: 'api.example.test', model: 'mock-router' }, dispatches: [], reprocess: [], uploads: [],
     review: [{ track_id: 't2', asset_id: 'a2', category: 'dog', start: clips[1].start, camera_name: 'Yard', candidates: [{ entity_id: 'e2', name: 'Rex', confidence: 0.41, certainty: 'possible' }] }],
     subscribers: new Set(),
   };
@@ -45,8 +57,11 @@ const detail = (c) => ({
   ...c,
   tracks: [{ id: c.asset_id === 'a2' ? 't2' : 't1', category: c.categories[0], start_ms: 2000, end_ms: 6000, confidence: 0.88, identities: c.identities, revision: 1,
     boxes: [{ t_ms: 2000, x: 0.2, y: 0.2, w: 0.3, h: 0.6 }] }],
-  transcripts: [],
-  descriptions: c.description ? [{ id: 'd1', language: 'en', text: c.description, origin: 'inferred', model: 'mock-vlm' }] : [],
+  transcripts: c.asset_id === 'a1' ? [{ start_ms: 1000, end_ms: 2000, text: 'hello', language: 'en', speaker: 'S1' }] : [],
+  descriptions: c.description ? [{ id: 'd1', language: 'en', text: c.description, origin: 'inferred', model: 'mock-vlm',
+    actions: [{ actor_category: 'person', action: 'opens the gate', start_ms: 3000, end_ms: 4000, uncertain: true }] }] : [],
+  interactions: c.asset_id === 'a1' ? [{ kind: 'carrying', subject_track_id: 't1', object_track_id: 'gone', start_ms: 2000, end_ms: 4000, confidence: 0.5 }] : [],
+  sounds: c.asset_id === 'a1' ? [{ start_ms: 500, end_ms: 1500, label: 'doorbell', confidence: 0.7 }] : [],
   provenance: [{ processor: 'perceive', version: '1', model_rev: 'mock', finished_at: at(5), status: 'SUCCEEDED' }],
 });
 const episode = (id) => {
@@ -55,6 +70,8 @@ const episode = (id) => {
     cameras: [...new Set(clips.map((c) => c.camera_name))], categories: clips[0].categories, entities: clips[0].identities, clips, note: null } : null;
 };
 
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+const run = (id, processor, version, status, extra = {}) => ({ run_id: id, processor, version, model_rev: 'mock', status, finished_at: at(status === 'current' ? 5 : 500), categories: {}, transcript: '', description: '', ...extra });
 function publish(type, ref) { for (const r of db.subscribers) r.write(`id: ${Date.now()}\ndata: ${JSON.stringify({ type, ref })}\n\n`); }
 
 function api(req, res, url, body) {
@@ -80,7 +97,7 @@ function api(req, res, url, body) {
   if (p === '/events') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
     res.write(': ok\n\n'); db.subscribers.add(res);
-    req.on('close', () => db.subscribers.delete(res));
+    res.on('close', () => db.subscribers.delete(res));
     return;
   }
   if (p === '/cameras' && req.method === 'GET') return list(db.cameras);
@@ -94,6 +111,11 @@ function api(req, res, url, body) {
     const items = db.clips.filter((c) => (!q.get('camera') || c.camera_id === q.get('camera')) && (!q.get('category') || c.categories.includes(q.get('category'))));
     return send(200, { items: items.slice(0, Number(q.get('limit') ?? 50)), next_cursor: null, coverage: coverage() });
   }
+  if ((m = p.match(/^\/assets\/(\w+)\/revisions$/))) return list([
+    run('run2', 'perceive', '2', 'current', { categories: { person: 2 } }),
+    run('run1', 'perceive', '1', 'superseded', { categories: { person: 1 } }),
+    run('run3', 'transcribe', '2', 'current', { transcript: 'hello' }),
+  ]);
   if ((m = p.match(/^\/assets\/(\w+)(?:\/(\w+))?$/))) {
     const c = db.clips.find((x) => x.asset_id === m[1]);
     if (!c) return fail(404, 'not_found', 'no such clip');
@@ -117,28 +139,106 @@ function api(req, res, url, body) {
   if (p === '/entities' && req.method === 'GET') return list(db.entities);
   if (p === '/entities') { const e = { id: 'e' + (db.entities.length + 1), samples: 0, ...body }; db.entities.push(e); return send(201, e); }
   if ((m = p.match(/^\/entities\/(\w+)\/forget$/))) { db.entities = db.entities.filter((e) => e.id !== m[1]); return send(202); }
+  if ((m = p.match(/^\/entities\/(\w+)\/samples\/(\w+)$/))) {
+    if (role !== 'admin') return fail(403, 'forbidden', 'admin only');
+    db.samples[m[1]] = (db.samples[m[1]] ?? []).filter((s) => s.id !== m[2]); return send(202, {});
+  }
+  if ((m = p.match(/^\/entities\/(\w+)\/restrictions$/))) {
+    if (role !== 'admin') return fail(403, 'forbidden', 'admin only');
+    db.restrictions[m[1]] = body; if (body.no_identify) db.samples[m[1]] = []; db.chats = []; return send(202, {});
+  }
+  if ((m = p.match(/^\/entities\/(\w+)\/promote$/))) {
+    if (role !== 'admin') return fail(403, 'forbidden', 'admin only');
+    const e = db.entities.find((x) => x.id === m[1]); e.kind = 'person'; if (body.name) e.name = body.name; return send(202, {});
+  }
+  if ((m = p.match(/^\/entities\/(\w+)\/location$/))) {
+    (db.locations[m[1]] ??= []).unshift({ location: body.location, time: body.at ?? at(0), author: role }); return send(202, {});
+  }
   if ((m = p.match(/^\/entities\/(\w+)$/))) {
     const e = db.entities.find((x) => x.id === m[1]);
-    return e ? send(200, { ...e, sightings: [{ asset_id: 'a1', start: db.clips[0].start, camera_name: 'Front door', confidence: 0.72, certainty: 'likely' }] }) : fail(404, 'not_found', 'forgotten or unknown');
+    return e ? send(200, { ...e, sightings: [{ asset_id: 'a1', start: db.clips[0].start, camera_name: 'Front door', confidence: 0.72, certainty: 'likely' }],
+      sample_list: db.samples[e.id] ?? [], stated_locations: db.locations[e.id] ?? [], restrictions: db.restrictions[e.id] ?? { no_identify: false, no_routines: false } })
+      : fail(404, 'not_found', 'forgotten or unknown');
   }
   if (p === '/review') return list(db.review);
   if (p === '/corrections') { db.corrections.push(body); db.review = db.review.filter((r) => r.track_id !== body.track_id); return send(201, { id: 'k' + db.corrections.length }); }
+  if (p === '/chat/sessions') return list(db.chats.map((c) => ({ id: c.id, created_at: c.created_at, title: c.turns[0].question })));
+  if ((m = p.match(/^\/chat\/sessions\/(\w+)$/))) {
+    const chat = db.chats.find((c) => c.id === m[1]);
+    if (!chat) return fail(404, 'not_found', 'not found');
+    if (req.method === 'DELETE') { db.chats = db.chats.filter((c) => c !== chat); return send(202, {}); }
+    return list(chat.turns);
+  }
   if (p === '/ask') {
     const uk = body.language === 'uk';
     const fix = /actually|насправді/i.test(body.question);
     const supply = /milk|молок/i.test(body.question);
-    return send(200, {
-      session_id: 's1', mode: 'deterministic', intent: fix ? 'correction' : 'last_seen', language: body.language ?? 'en',
+    const sessionId = body.session_id ?? 's' + (db.chats.length + 1);
+    const answer = {
+      session_id: sessionId, mode: 'deterministic', intent: fix ? 'correction' : 'last_seen', language: body.language ?? 'en',
       statements: fix || supply ? [] : [
         { text: uk ? 'Людину видно біля вхідних дверей.' : 'A person was recorded at the front door.', origin: 'observed', confidence: null, evidence: [evidence(db.clips[0])] },
         { text: uk ? 'Ймовірно, це Alex.' : 'This is likely Alex.', origin: 'inferred', confidence: 0.72, evidence: [evidence(db.clips[0])] },
       ],
       coverage: fix ? null : coverageSummary(), unsupported: supply ? 'supply estimates are not available' : null,
       proposal: fix ? { type: 'identity', track_id: 't2', entity_id: 'e2', description: 'Label the dog in the yard as Rex.' } : null,
-    });
+    };
+    let chat = db.chats.find((c) => c.id === sessionId);
+    if (!chat) db.chats.unshift(chat = { id: sessionId, created_at: at(0), turns: [] });
+    chat.turns.push({ at: at(0), question: body.question, answer });
+    return send(200, answer);
+  }
+  if (p === '/push/key') return send(200, { enabled: true, public_key: 'BPzJ0mock_public-keyAAAA' });
+  if (p === '/push/subscriptions') {
+    db.subscriptions = db.subscriptions.filter((e) => e !== body.endpoint);
+    if (req.method === 'POST') db.subscriptions.push(body.endpoint);
+    return send(202, {});
+  }
+  if (p === '/notifications') return list([
+    { id: 'm1', class: 'insight', kind: 'restock', ref: 'i1', created_at: at(30), title: url.searchParams.get('language') === 'uk' ? 'Можливо, закінчується' : 'Possibly running low' },
+    { id: 'm2', class: 'alert', kind: 'disk_warning', ref: 'warning', created_at: at(90), title: 'System needs attention' },
+  ]);
+  if (p === '/notifications/preferences') { if (req.method === 'PUT') db.preferences = body; return send(200, db.preferences); }
+  if (p === '/receipts' && req.method === 'GET') return list(db.receipts);
+  if (p === '/receipts') {
+    const r = { id: 'r' + (db.receipts.length + 1) + '_' + db.uploads.length, state: 'pending', author: role, created_at: at(0), purchased_at: null, note_id: null, items: [] };
+    db.uploads.push({ id: r.id, type: req.headers['content-type'], bytes: body.length }); db.receipts.unshift(r);
+    // Reading finishes a little later and is announced, as on the real server.
+    setTimeout(() => { r.state = 'read'; r.items = [{ name: 'eggs', raw: 'EGGS 60.00', price: '60.00', low_confidence: false }]; publish('receipt.updated', r.id); }, 400);
+    return send(200, { id: r.id });
+  }
+  if ((m = p.match(/^\/receipts\/(\w+)(?:\/(\w+))?$/))) {
+    const r = db.receipts.find((x) => x.id === m[1]);
+    if (!r) return fail(404, 'not_found', 'no receipt');
+    if (m[2] === 'image') { res.writeHead(200, { 'Content-Type': 'image/png' }); return res.end(PNG); }
+    if (m[2] === 'confirm') {
+      r.state = 'confirmed'; r.note_id = 'n' + (db.notes.length + 1); r.purchased_at = body.purchased_at ?? r.created_at;
+      r.items = body.items.map((i) => ({ ...i, raw: '', low_confidence: false }));
+      db.notes.unshift({ id: r.note_id, revision: 1, occurred_at: r.purchased_at, kind: 'receipt', text: '', items: body.items });
+      return send(200, { note_id: r.note_id });
+    }
+    if (req.method === 'DELETE') { db.receipts = db.receipts.filter((x) => x !== r); return send(202, {}); }
+  }
+  if (p === '/privacy/cloud') {
+    if (role !== 'admin') return fail(403, 'forbidden', 'admin only');
+    db.cloud.enabled = body.enabled;
+    if (body.enabled) db.dispatches.unshift({ at: at(0), model: db.cloud.model, sent: 'where is NAME1?' });
+    return send(200, { enabled: body.enabled });
+  }
+  if (p === '/privacy/cloud/dispatches') return role === 'admin' ? list(db.dispatches) : fail(403, 'forbidden', 'admin only');
+  if (p === '/transparency') return send(200, {
+    cameras: db.cameras.map((c) => ({ ...c, processing: ['probe', 'perceive'] })),
+    subjects: db.entities.map((e) => ({ id: e.id, name: e.name, kind: e.kind, samples: e.samples, ...(db.restrictions[e.id] ?? { no_identify: false, no_routines: false }) })),
+    retention: { visitor_retention_hours: 72 }, outbound: { push: true, cloud: db.cloud }, backup: { configured: false, include_evidence: false }, local_model_server: true,
+  });
+  if (p === '/coverage') return list(coverage().filter((c) => !url.searchParams.get('camera') || c.camera_id === url.searchParams.get('camera')));
+  if (p === '/processors') return list([{ name: 'perceive', version: '2', model_rev: 'mock', config_hash: 'abcdef0123456789', used: [{ version: '1', model_rev: 'mock', current_results: 0, old_results: 3 }] }]);
+  if (p === '/reprocess') {
+    if (role !== 'admin') return fail(403, 'forbidden', 'admin only');
+    db.reprocess.push(body); return send(200, { queued: 3 });
   }
   if (p === '/search') return send(200, { mode: 'lexical', next_cursor: null, items: [{ clip: db.clips[0], snippet: 'walks to the door', source: 'description' }] });
-  if (p === '/state') return send(200, { presence: [], last_seen: [{ entity_id: 'e1', name: 'Alex', value: 'Front door', camera_name: 'Front door', location: 'Entrance', observed_at: db.clips[0].start, confidence: 0.7, status: 'stale', evidence: [evidence(db.clips[0])] }] });
+  if (p === '/state') return send(200, { presence: [], last_seen: [{ entity_id: 'e1', name: 'Alex', value: 'Front door', camera_name: 'Front door', location: 'Entrance', observed_at: db.clips[0].start, confidence: 0.7, status: 'stale', basis: 'inferred', evidence: [evidence(db.clips[0])] }] });
   if (p === '/patterns') return list([]);
   if (p === '/insights') return list(db.dismissed.has('i1') ? [] : [{ id: 'i1', kind: 'change', title: 'Later arrivals', body: 'Arrivals were later than usual this week.', confidence: 0.55, created_at: at(60), evidence: [evidence(db.clips[0])] }]);
   if ((m = p.match(/^\/insights\/(\w+)\/dismiss$/))) { db.dismissed.add(m[1]); return send(200, {}); }
@@ -147,11 +247,11 @@ function api(req, res, url, body) {
   if (p === '/notes') { const n = { id: 'n' + (db.notes.length + 1), revision: 1, occurred_at: at(0), ...body }; db.notes.unshift(n); return send(201, n); }
   if ((m = p.match(/^\/notes\/(\w+)\/revise$/))) { const n = db.notes.find((x) => x.id === m[1]); Object.assign(n, body, { revision: n.revision + 1 }); return send(200, n); }
   if (p === '/supplies') return list(db.notes.flatMap((n) => (n.items ?? []).map((i) => ({ name: i.name, status: n.kind === 'ran_out' ? 'likely_low' : 'likely_available', basis: 'user_said', since: n.occurred_at, note_ids: [n.id], explanation: 'From your note.' }))));
-  if (p === '/privacy') return send(200, { pause: db.pause, cameras: db.cameras, cloud: { enabled: false }, visitor_retention_hours: 72 });
+  if (p === '/privacy') return send(200, { pause: db.pause, cameras: db.cameras, cloud: db.cloud, visitor_retention_hours: 72 });
   if (p === '/privacy/pause') { if (role !== 'admin') return fail(403, 'forbidden', 'admin only'); db.pause = body.pause; return send(200, { pause: db.pause }); }
   if (p === '/system') return send(200, {
     version: 'mock', jobs: [{ processor: 'perceive', state: 'PENDING', count: 2, blocked_reason: 'compute busy', oldest_age_s: 340 }],
-    storage: { volumes: [{ name: 'hot', free_bytes: 4e11, total_bytes: 9e11, state: 'available' }], assets: db.clips.length, bytes: 12e6 },
+    storage: { volumes: [{ name: 'hot', free_bytes: 4e11, total_bytes: 9e11, state: 'ok', days_to_full: 120 }], assets: db.clips.length, bytes: 12e6 },
     adapter: { last_scan_at: null, last_error: 'not configured' }, compute: { coordinator: 'none', status: 'ok' },
     models: [{ role: 'describe', status: 'blocked', model: null, detail: 'no vision preset configured' }],
     alerts: [{ code: 'disk', severity: 'warning', message: 'Disk usage above 80%', since: at(30) }],
@@ -162,11 +262,12 @@ function api(req, res, url, body) {
 
 export const server = createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
+  if (url.pathname === '/__state') { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ subscriptions: db.subscriptions, preferences: db.preferences, reprocess: db.reprocess, uploads: db.uploads, cameras: db.cameras })); return; }
   if (url.pathname === '/__reset') { for (const r of db.subscribers) r.end(); db = fresh(); res.end('ok'); return; }
   if (url.pathname.startsWith('/api/v1/')) {
     let raw = '';
     req.on('data', (d) => (raw += d));
-    req.on('end', () => api(req, res, url, raw ? JSON.parse(raw) : {}));
+    req.on('end', () => api(req, res, url, req.headers['content-type']?.startsWith('image/') ? raw : raw ? JSON.parse(raw) : {}));
     return;
   }
   let file = join(root, normalize(url.pathname));

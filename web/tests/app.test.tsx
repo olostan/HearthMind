@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { api, ApiError, query, setCsrf, setUnauthorizedHandler } from '../src/api/client';
+import { api, ApiError, query, setApiLanguage, setCsrf, setUnauthorizedHandler } from '../src/api/client';
 import { invalidationsFor, parseEvent } from '../src/api/events';
 import { Identity } from '../src/components/domain';
 import { rectangle } from '../src/components/MaskEditor';
 import { dictionaries, I18nProvider, translate, type Key } from '../src/i18n';
-import { age, boxAt, bytes, offset, parseItems } from '../src/lib/format';
+import { age, atTime, base64UrlBytes, boxAt, bytes, offset, parseItems, setZone } from '../src/lib/format';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -84,11 +84,12 @@ describe('helpers', () => {
 
 describe('service worker', () => {
   type Handler = (e: unknown) => void;
-  function load() {
+  function load(extra: Record<string, unknown> = {}, saved: string | null = null) {
     const handlers: Record<string, Handler> = {};
-    const self = { location: { origin: 'https://h' }, addEventListener: (n: string, h: Handler) => { handlers[n] = h; } };
+    const self = { location: { origin: 'https://h' }, navigator: { language: 'en-GB' }, addEventListener: (n: string, h: Handler) => { handlers[n] = h; }, ...extra };
+    const caches = { match: async () => null, open: async () => ({ match: async () => (saved ? new Response(saved) : undefined) }) };
     const src = readFileSync('public/sw.js', 'utf8').replace('__SHELL__', '["/index.html","/assets/app.js"]');
-    new Function('self', 'caches', 'fetch', src)(self, { match: async () => null }, async () => new Response());
+    new Function('self', 'caches', 'fetch', src)(self, caches, async () => new Response());
     return handlers;
   }
   const handled = (url: string, mode = 'cors', method = 'GET') => {
@@ -104,4 +105,55 @@ describe('service worker', () => {
     expect(handled('https://h/api/v1/assets/a/thumbnail', 'no-cors')).toBe(false);
     expect(handled('https://h/assets/app.js', 'cors', 'POST')).toBe(false);
   });
+  async function push(saved: string | null) {
+    const show = vi.fn(async () => {});
+    let done: Promise<unknown> = Promise.resolve();
+    // Whatever a push might carry must never reach the screen.
+    load({ registration: { showNotification: show } }, saved).push!({ data: { text: () => 'Alex is at the door' }, waitUntil: (p: Promise<unknown>) => { done = p; } });
+    await done;
+    return show.mock.calls[0] as unknown as [string, { body: string; lang: string }];
+  }
+  it('shows a generic notification in the saved language, ignoring any payload', async () => {
+    const [title, options] = await push('uk');
+    expect(title).toBe('HearthMind');
+    expect(options.lang).toBe('uk');
+    expect(options.body).toContain('Відкрийте HearthMind');
+    expect((await push(null))[1].body).toBe('There is something new. Open HearthMind to see it.');
+  });
+  it('opens notifications on click, reusing an open window', async () => {
+    const run = async (windows: unknown[]) => {
+      const openWindow = vi.fn(async () => null);
+      let done: Promise<unknown> = Promise.resolve();
+      load({ clients: { matchAll: async () => windows, openWindow } }).notificationclick!({ notification: { close: () => {} }, waitUntil: (p: Promise<unknown>) => { done = p; } });
+      await done;
+      return openWindow;
+    };
+    expect(await run([])).toHaveBeenCalledWith('/notifications');
+    const open = { postMessage: vi.fn(), focus: vi.fn(async () => {}) };
+    expect(await run([open])).not.toHaveBeenCalled();
+    expect(open.postMessage).toHaveBeenCalledWith({ type: 'open-notifications' });
+    expect(open.focus).toHaveBeenCalled();
+  });
+});
+
+describe('receipt and push helpers', () => {
+  it('decodes a base64url push key', () => expect([...base64UrlBytes('_-8')]).toEqual([255, 239]));
+  it('reads a household wall time', () => {
+    setZone('Europe/Kyiv');
+    expect(atTime('2026-01-10', '12:00')).toBe('2026-01-10T10:00:00.000Z');
+    setZone(undefined);
+  });
+  it('sends a photo as raw bytes with CSRF and the interface language', async () => {
+    const f = reply(200, {});
+    vi.stubGlobal('fetch', f);
+    setCsrf('tok');
+    setApiLanguage('uk');
+    const photo = new Blob(['x'], { type: 'image/jpeg' });
+    await api('/receipts', { method: 'POST', raw: photo });
+    setApiLanguage('');
+    const init = (f.mock.calls[0] as unknown as [string, RequestInit])[1];
+    expect(init.body).toBe(photo);
+    expect(init.headers).toMatchObject({ 'Content-Type': 'image/jpeg', 'X-CSRF-Token': 'tok', 'Accept-Language': 'uk' });
+  });
+  it('refetches receipts on their event instead of everything', () => expect(invalidationsFor({ type: 'receipt.updated', ref: 'r' })).toEqual(['receipts']));
 });

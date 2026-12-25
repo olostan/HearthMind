@@ -25,7 +25,7 @@ type Revision struct {
 
 // Revisions lets an old and a new result for one clip be compared. Content a
 // camera may no longer produce is not shown.
-func (c *Core) Revisions(ctx context.Context, assetID string) ([]Revision, error) {
+func (c *Core) Revisions(ctx context.Context, assetID, lang string) ([]Revision, error) {
 	var camID, state string
 	err := c.DB.Read.QueryRowContext(ctx, "SELECT camera_id,state FROM media_assets WHERE id=?", assetID).Scan(&camID, &state)
 	if errors.Is(err, sql.ErrNoRows) || state == "erased" {
@@ -53,23 +53,25 @@ func (c *Core) Revisions(ctx context.Context, assetID string) ([]Revision, error
 	}
 	for i := range out {
 		v := &out[i]
-		if err := each(ctx, c.DB.Read, func(r *sql.Rows) error {
-			var cat string
-			var n int
-			err := r.Scan(&cat, &n)
-			v.Categories[cat] = n
-			return err
-		}, "SELECT category,count(*) FROM tracks WHERE run_id=? GROUP BY category", v.RunID); err != nil {
-			return nil, err
+		if cam.Policy.Analysis {
+			if err := each(ctx, c.DB.Read, func(r *sql.Rows) error {
+				var cat string
+				var n int
+				err := r.Scan(&cat, &n)
+				v.Categories[cat] = n
+				return err
+			}, "SELECT COALESCE(corrected_category,category),count(*) FROM tracks WHERE run_id=? GROUP BY 1", v.RunID); err != nil {
+				return nil, err
+			}
 		}
-		text := func(dst *string, query string) error {
+		text := func(dst *string, query string, args ...any) error {
 			var parts []string
 			err := each(ctx, c.DB.Read, func(r *sql.Rows) error {
 				var s string
 				err := r.Scan(&s)
 				parts = append(parts, s)
 				return err
-			}, query, v.RunID)
+			}, query, append([]any{v.RunID}, args...)...)
 			*dst = strings.Join(parts, " ")
 			return err
 		}
@@ -79,7 +81,7 @@ func (c *Core) Revisions(ctx context.Context, assetID string) ([]Revision, error
 			}
 		}
 		if cam.Policy.Describe {
-			if err := text(&v.Description, "SELECT text FROM clip_descriptions WHERE run_id=? ORDER BY language"); err != nil {
+			if err := text(&v.Description, "SELECT text FROM clip_descriptions WHERE run_id=? AND language=?", lang); err != nil {
 				return nil, err
 			}
 		}

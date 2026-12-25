@@ -185,7 +185,10 @@ func (c *Core) ConfirmReceipt(ctx context.Context, userID, id string, items []It
 			noteID, logical, revision, userID, js(items), when, c.now()); err != nil {
 			return err
 		}
-		return exec(ctx, t, "UPDATE receipts SET state='confirmed', note_id=?, purchased_at=? WHERE id=?", noteID, when, id)
+		if err := exec(ctx, t, "UPDATE receipts SET state='confirmed', note_id=?, purchased_at=? WHERE id=?", noteID, when, id); err != nil {
+			return err
+		}
+		return c.emit(ctx, t, "receipt.updated", id, "")
 	})
 }
 
@@ -209,6 +212,9 @@ func (c *Core) DeleteReceipt(ctx context.Context, actor, id string) error {
 			return err
 		}
 		if err := purgeChat(ctx, t); err != nil {
+			return err
+		}
+		if err := c.emit(ctx, t, "receipt.updated", id, ""); err != nil {
 			return err
 		}
 		return c.audit(ctx, t, actor, "receipt.delete", map[string]any{"receipt": id})

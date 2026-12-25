@@ -1,14 +1,8 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { go, login, noOverflow } from './helpers';
 
 test.beforeEach(async ({ request }) => { await request.get('/__reset'); });
 
-async function login(page: Page, path = '/', name = 'admin') {
-  await page.goto(path);
-  await page.getByLabel('Name').fill(name);
-  await page.getByLabel('Password').fill('pw');
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
-}
 const errors: string[] = [];
 test.beforeEach(({ page }) => {
   errors.length = 0;
@@ -16,13 +10,6 @@ test.beforeEach(({ page }) => {
   page.on('console', (m) => { if (/Content Security Policy/i.test(m.text())) errors.push(m.text()); });
 });
 test.afterEach(() => expect(errors).toEqual([]));
-
-async function go(page: Page, name: string) {
-  const link = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name, exact: true });
-  if (!(await link.isVisible())) await page.getByRole('button', { name: 'More' }).click();
-  await link.click();
-}
-const noOverflow = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
 test('rejects a wrong password', async ({ page }) => {
   await page.goto('/');
@@ -36,7 +23,7 @@ test('every screen renders without horizontal overflow', async ({ page }) => {
   await login(page);
   await expect(page.getByText('Disk usage above 80%')).toBeVisible();
   await noOverflow(page);
-  for (const name of ['Timeline', 'Ask', 'Review', 'Episodes', 'Search', 'People & pets', 'Supplies', 'System', 'Privacy']) {
+  for (const name of ['Timeline', 'Ask', 'Review', 'Episodes', 'Search', 'People & pets', 'Supplies', 'Receipts', 'Notifications', 'System', 'Privacy']) {
     await go(page, name);
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     await noOverflow(page);
@@ -90,7 +77,7 @@ test('privacy: switches, pause and keyboard-accessible mask', async ({ page }) =
   await expect(front.getByRole('switch', { name: 'Transcribe audio' })).toBeChecked();
   await front.getByRole('button', { name: 'Edit masks' }).click();
   await front.getByRole('button', { name: 'Add rectangle' }).click();
-  await front.getByRole('button', { name: 'Save' }).click();
+  await front.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(front.getByText('1 masks')).toBeVisible();
   await page.getByRole('radio', { name: 'Pause analysis (keep archiving)' }).check();
   await page.getByRole('button', { name: 'Apply' }).click();
@@ -113,6 +100,9 @@ test('supplies from a note, in Ukrainian', async ({ page }) => {
   const lang = page.getByLabel('Language');
   if (!(await lang.isVisible())) await page.getByRole('button', { name: 'More' }).click();
   await lang.selectOption('uk');
+  // On a phone the menu overlays the page until it is closed again.
+  const more = page.getByRole('button', { name: 'Ще' });
+  if (await more.isVisible()) await more.click();
   await page.getByLabel('Тип').selectOption('ran_out');
   await page.getByLabel('Текст', { exact: true }).fill('Молоко закінчилося');
   await page.getByLabel('Позиції').fill('молоко');

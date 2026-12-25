@@ -15,8 +15,17 @@ The server must serve `index.html` for unknown non-API paths and `/sw.js` withou
 long-lived caching. The app works under a strict CSP (`default-src 'self'`).
 
 The service worker caches the built shell only. API responses, thumbnails and
-video are never stored; chat turns live in memory only. The only value kept in
-`localStorage` is the UI language.
+video are never stored; chat turns live in memory only. The only value kept on
+the device is the UI language (`localStorage`, and the `hm-prefs` cache so the
+service worker can word notifications).
+
+Web Push messages carry no payload: the worker shows one fixed, localized
+notification. Push works only in the production build (the worker is not
+registered by the development server).
+
+`e2e/a11y.spec.ts` checks accessible names, headings, landmarks and text and
+control contrast on every screen in light and dark. It is a smoke check, not a
+substitute for testing with a screen reader.
 
 End-to-end tests run against a mock, not against `hearthd`.
 `mock/fixture.webm` is a synthetic 8-second colour-card video.

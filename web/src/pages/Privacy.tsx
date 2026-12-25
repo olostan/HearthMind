@@ -1,15 +1,87 @@
 import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router';
 import { api } from '../api/client';
-import type { Camera, Pause, Policy, Privacy } from '../api/types';
+import type { Camera, CloudDispatch, CloudStatus, List, Pause, Privacy } from '../api/types';
+import { DIMENSIONS } from './Transparency';
 import { MaskEditor } from '../components/MaskEditor';
-import { ActionStatus, Card, Field, Loaded, Page, useAction } from '../components/ui';
+import { ActionStatus, Card, Field, Loaded, Modal, Page, useAction } from '../components/ui';
 import { useI18n } from '../i18n';
 import { useSession } from '../Shell';
 import { getZone } from '../lib/format';
 
-const DIMENSIONS: (keyof Policy)[] = ['capture', 'analysis', 'identity', 'audio', 'describe', 'export', 'cloud_text'];
-const AFFECTED = ['privacy', 'cameras', 'timeline', 'asset', 'system'];
+const AFFECTED = ['privacy', 'cameras', 'timeline', 'asset', 'system', 'transparency', 'coverage'];
+
+function Retention({ camera, admin }: { camera: Camera; admin: boolean }) {
+  const { t } = useI18n();
+  const current = camera.retain_days ?? 0;
+  const [draft, setDays] = useState<string | null>(null);
+  const days = draft ?? String(current);
+  const [asking, setAsking] = useState(false);
+  const patch = useAction((retain_days: number) => api(`/cameras/${camera.id}`, { method: 'PATCH', body: { retain_days } }), AFFECTED);
+  const n = Number(days);
+  const apply = () => patch.mutate(n, { onSuccess: () => setDays(null) });
+  const valid = days !== '' && Number.isInteger(n) && n >= 0 && n <= 3650;
+  // Anything that can delete video which is kept today needs a confirmation.
+  const destroys = n > 0 && (current === 0 || n < current);
+  if (!admin) return <p>{current ? t('retention.days', { n: current }) : t('retention.forever')}</p>;
+  return <form className="row end" onSubmit={(e) => { e.preventDefault(); if (destroys) setAsking(true); else apply(); }}>
+    <Field label={t('retention.label')}>
+      <input type="number" min={0} max={3650} step={1} required value={days} onChange={(e) => setDays(e.target.value)} />
+    </Field>
+    <button type="submit" disabled={!valid || n === current || patch.isPending}>{t('retention.save')}</button>
+    <ActionStatus m={patch} />
+    {asking && <Modal title={t('retention.save')} onClose={() => setAsking(false)}>
+      <p>{t('retention.confirm', { camera: camera.name, n })}</p>
+      <div className="row">
+        <button type="button" className="danger" onClick={() => { setAsking(false); apply(); }}>{t('common.confirm')}</button>
+        <button type="button" onClick={() => setAsking(false)}>{t('common.cancel')}</button>
+      </div>
+    </Modal>}
+  </form>;
+}
+
+function Dispatches() {
+  const { t, dateTime } = useI18n();
+  const q = useQuery({ queryKey: ['dispatches'], queryFn: () => api<List<CloudDispatch>>('/privacy/cloud/dispatches') });
+  return <>
+    <h3>{t('cloud.dispatches')}</h3>
+    <Loaded q={q}>{(l) => l.items.length === 0 ? <p>{t('cloud.noDispatches')}</p> : <ul className="plain">
+      {l.items.map((d, i) => <li key={i} className="item">
+        <span className="muted block">{dateTime(d.at)} · {d.model}</span>
+        <span className="dispatch">{d.sent}</span>
+      </li>)}
+    </ul>}</Loaded>
+  </>;
+}
+
+function CloudCard({ cloud, admin }: { cloud: CloudStatus; admin: boolean }) {
+  const { t } = useI18n();
+  const [asking, setAsking] = useState(false);
+  const save = useAction((enabled: boolean) => api('/privacy/cloud', { method: 'PUT', body: { enabled } }), ['privacy', 'transparency', 'dispatches']);
+  const warning = t('cloud.warning', { provider: cloud.provider, model: cloud.model });
+  return <Card title={t('cloud.title')}>
+    {!cloud.configured ? <p>{t('cloud.notConfigured')}</p> : <>
+      <p>{cloud.enabled ? t('cloud.on', { provider: cloud.provider, model: cloud.model }) : t('cloud.off')}</p>
+      <p className="notice warn">{warning}</p>
+      {admin && <label className="check">
+        <input type="checkbox" role="switch" checked={cloud.enabled} disabled={save.isPending}
+          onChange={(e) => (e.target.checked ? setAsking(true) : save.mutate(false))} />
+        <span>{t('cloud.switch')}</span>
+      </label>}
+      <ActionStatus m={save} />
+    </>}
+    {/* What was sent stays visible even after the provider is removed. */}
+    {admin && <Dispatches />}
+    {asking && <Modal title={t('cloud.switch')} onClose={() => setAsking(false)}>
+      <p>{warning}</p>
+      <div className="row">
+        <button type="button" className="danger" onClick={() => { setAsking(false); save.mutate(true); }}>{t('cloud.enable')}</button>
+        <button type="button" onClick={() => setAsking(false)}>{t('common.cancel')}</button>
+      </div>
+    </Modal>}
+  </Card>;
+}
 
 function CameraCard({ camera, admin }: { camera: Camera; admin: boolean }) {
   const { t } = useI18n();
@@ -24,6 +96,7 @@ function CameraCard({ camera, admin }: { camera: Camera; admin: boolean }) {
         <span>{t(`policy.${d}`)}</span>
       </label>)}
     </fieldset>
+    <Retention camera={camera} admin={admin} />
     <p>{t('privacy.masks.count', { n: camera.masks?.length ?? 0 })}</p>
     {admin && <button type="button" aria-expanded={editing} onClick={() => setEditing(!editing)}>{t('privacy.masks.edit')}</button>}
     {editing && <>
@@ -82,10 +155,11 @@ export function PrivacyPage() {
   const { admin } = useSession();
   const q = useQuery({ queryKey: ['privacy'], queryFn: () => api<Privacy>('/privacy') });
   return <Page title={t('nav.privacy')}>
+    <p><Link to="/transparency">{t('transparency.link')}</Link></p>
     {!admin && <p className="notice">{t('privacy.adminOnly')}</p>}
     <Loaded q={q}>{(p) => <>
       <PauseCard key={p.pause} current={p.pause} admin={admin} />
-      <p>{p.cloud.enabled ? t('privacy.cloud.on') : t('privacy.cloud.off')}</p>
+      <CloudCard cloud={p.cloud} admin={admin} />
       {p.visitor_retention_hours != null && <p>{t('privacy.visitor', { hours: p.visitor_retention_hours })}</p>}
       <h2>{t('privacy.cameras')}</h2>
       {p.cameras.length === 0 ? <p>{t('privacy.noCameras')}</p> : <div className="grid">

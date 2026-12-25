@@ -154,7 +154,7 @@ func routeByRules(q string, hasEntity bool) string {
 			return "last_seen"
 		}
 		return "search"
-	case hasStem(q, "who is home", "who's home", "anyone home", "who is here", "хто вдома", "хто зараз"):
+	case hasStem(q, "who is home", "who's home", "who is at home", "who's at home", "anyone home", "anyone at home", "who is here", "хто вдома", "хто зараз"):
 		return "presence"
 	case hasStem(q, "usual", "usually", "routine", "normally", "зазвичай", "звичайно", "рутин"):
 		return "routine"
@@ -405,6 +405,12 @@ func (c *Core) Ask(ctx context.Context, userID, sessionID, question, lang string
 				unknown("No available processed recording identifies %s.", "Жоден доступний опрацьований запис не визначає %s.", entity.Name)
 				continue
 			}
+			if b.CameraName == nil {
+				s := stmt("user_said", fmt.Sprintf(say(lang, "Someone at home said %s was at %s (%s). No later recording identifies them.",
+					"Хтось із домашніх повідомив: %s — %s (%s). Пізніших записів із розпізнаванням немає."), entity.Name, b.Value, c.clock(*b.ObservedAt)))
+				add(s)
+				continue
+			}
 			s := stmt(map[string]string{"user_said": "user_said", "inferred": "inferred"}[b.Basis],
 				fmt.Sprintf(say(lang, "%s was last recorded on camera %s at %s. That is where they were seen then, not necessarily where they are now.",
 					"%s востаннє в записі: камера %s, %s. Це місце останнього запису, а не обов'язково теперішнє."), entity.Name, *b.CameraName, c.clock(*b.ObservedAt)), b.Evidence...)
@@ -418,7 +424,10 @@ func (c *Core) Ask(ctx context.Context, userID, sessionID, question, lang string
 			return out, err
 		}
 		for _, b := range all {
-			if b.Status == "current" {
+			if b.Status == "current" && b.CameraName == nil {
+				add(stmt("user_said", fmt.Sprintf(say(lang, "Someone at home said %s was at %s (%s).", "Хтось із домашніх повідомив: %s — %s (%s)."),
+					b.Name, b.Value, c.clock(*b.ObservedAt))))
+			} else if b.Status == "current" {
 				s := stmt("inferred", fmt.Sprintf(say(lang, "%s was recorded recently (%s, %s).", "%s нещодавно в записі (%s, %s)."), b.Name, *b.CameraName, c.clock(*b.ObservedAt)), b.Evidence...)
 				s.Confidence = &b.Confidence
 				add(s)

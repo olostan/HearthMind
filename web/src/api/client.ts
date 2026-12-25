@@ -1,4 +1,7 @@
 let csrf = '';
+let language = '';
+/** The server writes some text (titles, explanations) in the language asked for. */
+export const setApiLanguage = (l: string) => { language = l; };
 let onUnauthorized: () => void = () => {};
 export const setCsrf = (token: string) => { csrf = token; };
 export const setUnauthorizedHandler = (fn: () => void) => { onUnauthorized = fn; };
@@ -7,16 +10,18 @@ export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message); }
 }
 
-export async function api<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
+export async function api<T>(path: string, init: { method?: string; body?: unknown; raw?: Blob; signal?: AbortSignal } = {}): Promise<T> {
   const method = init.method ?? 'GET';
   const headers: Record<string, string> = { Accept: 'application/json' };
-  if (init.body !== undefined) headers['Content-Type'] = 'application/json';
+  if (language) headers['Accept-Language'] = language;
+  if (init.raw) headers['Content-Type'] = init.raw.type;
+  else if (init.body !== undefined) headers['Content-Type'] = 'application/json';
   if (method !== 'GET' && path !== '/auth/login') headers['X-CSRF-Token'] = csrf;
   let res: Response;
   try {
     res = await fetch(`/api/v1${path}`, {
       method, headers, credentials: 'same-origin', cache: 'no-store', signal: init.signal,
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      body: init.raw ?? (init.body === undefined ? undefined : JSON.stringify(init.body)),
     });
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e;

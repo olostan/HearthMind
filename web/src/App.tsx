@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { unsubscribePush } from './lib/push';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, setCsrf, setUnauthorizedHandler } from './api/client';
@@ -13,10 +14,14 @@ import { Episodes, EpisodePage } from './pages/Episodes';
 import { Ask } from './pages/Ask';
 import { Search } from './pages/Search';
 import { Review } from './pages/Review';
-import { People, EntityPage } from './pages/People';
+import { People } from './pages/People';
+import { EntityPage } from './pages/Entity';
 import { Supplies } from './pages/Supplies';
 import { SystemPage } from './pages/System';
 import { PrivacyPage } from './pages/Privacy';
+import { TransparencyPage } from './pages/Transparency';
+import { NotificationsPage } from './pages/Notifications';
+import { ReceiptsPage } from './pages/Receipts';
 import { setZone } from './lib/format';
 
 export function App() {
@@ -45,7 +50,11 @@ export function App() {
   if (session === undefined) return <p role="status">{t('common.loading')}</p>;
   if (session === null) return <Login onSession={start} />;
 
-  const logout = () => { api('/auth/logout', { method: 'POST' }).finally(end); };
+  // The next person on a shared browser must not inherit this one's notifications.
+  const logout = () => {
+    unsubscribePush().catch(() => undefined)
+      .then(() => api('/auth/logout', { method: 'POST' })).finally(end);
+  };
   return <SessionContext.Provider value={{ session, logout }}>
     <BrowserRouter>
       <Routes>
@@ -63,6 +72,9 @@ export function App() {
           <Route path="supplies" element={<Supplies />} />
           <Route path="system" element={<SystemPage />} />
           <Route path="privacy" element={<PrivacyPage />} />
+          <Route path="transparency" element={<TransparencyPage />} />
+          <Route path="notifications" element={<NotificationsPage />} />
+          <Route path="receipts" element={<ReceiptsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
