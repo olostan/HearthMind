@@ -1,10 +1,10 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { api } from '../api/client';
 import type { Entity, List, ReviewItem } from '../api/types';
 import { EvidenceSheet, Identity, useCategory } from '../components/domain';
-import { ActionStatus, Loaded, Page, useAction } from '../components/ui';
+import { ActionStatus, Loaded, Modal, Page, useAction } from '../components/ui';
 import { useI18n } from '../i18n';
 import { AFFECTED } from './Clip';
 
@@ -25,6 +25,30 @@ function Picture({ item }: { item: ReviewItem }) {
     onError={() => { if (tries < 4) setTimeout(() => setTries(tries + 1), 2000 * (tries + 1)); }} />;
 }
 
+const HOLD_MS = 450;
+
+/** A small picture: a tap selects it, holding (or a right click) enlarges it. */
+function Thumb({ item, n, on, toggle, enlarge }: { item: ReviewItem; n: number; on: boolean; toggle: () => void; enlarge: () => void }) {
+  const { t } = useI18n();
+  const timer = useRef(0);
+  const held = useRef(false);
+  const start = useRef({ x: 0, y: 0 });
+  const stop = () => window.clearTimeout(timer.current);
+  useEffect(() => stop, []);
+  return <button type="button" aria-pressed={on} aria-label={t('review.picture', { n })}
+    onPointerDown={(e) => {
+      held.current = false;
+      if (e.button !== 0) return;
+      start.current = { x: e.clientX, y: e.clientY };
+      timer.current = window.setTimeout(() => { held.current = true; enlarge(); }, HOLD_MS);
+    }}
+    // A finger that moves is scrolling, not holding.
+    onPointerMove={(e) => { if (Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y) > 10) stop(); }}
+    onPointerUp={stop} onPointerCancel={stop} onPointerLeave={stop}
+    onContextMenu={(e) => { e.preventDefault(); stop(); held.current = true; enlarge(); }}
+    onClick={() => { if (!held.current) toggle(); held.current = false; }}><Picture item={item} /></button>;
+}
+
 // A visit is one subject coming and going: all its pictures are named at once.
 type Visit = ReviewItem[];
 
@@ -39,6 +63,8 @@ function Item({ visit, entities, name, people, busy, selected, toggle, confirm }
   const category = useCategory();
   const item = clearest(visit);
   const [watch, setWatch] = useState<ReviewItem | null>(null);
+  const [large, setLarge] = useState<number | null>(null);
+  const zoomed = large === null ? undefined : visit[large];
   const first = visit.reduce((a, b) => ((b.start ?? '') < (a.start ?? '') ? b : a));
   const label = `${category(item.category)} · ${item.camera_name} · ${dateTime(first.start)}`;
   const chosen = visit.filter(selected).map((i) => i.track_id);
@@ -51,9 +77,19 @@ function Item({ visit, entities, name, people, busy, selected, toggle, confirm }
     {visit.length > 1 && <>
       <p className="muted">{t('review.visit', { n: chosen.length, total: visit.length })}</p>
       <div className="strip">
-        {visit.map((i, n) => <button key={i.track_id} type="button" aria-pressed={selected(i)} aria-label={t('review.picture', { n: n + 1 })}
-          onClick={() => toggle([i.track_id], !selected(i))}><Picture item={i} /></button>)}
+        {visit.map((i, n) => <Thumb key={i.track_id} item={i} n={n + 1} on={selected(i)}
+          toggle={() => toggle([i.track_id], !selected(i))} enlarge={() => setLarge(n)} />)}
       </div>
+      {zoomed && <Modal title={`${t('review.picture', { n: large! + 1 })} / ${visit.length}`} onClose={() => setLarge(null)}>
+        <div className="zoom"><Picture key={zoomed.track_id} item={zoomed} /></div>
+        <p>{zoomed.camera_name} · {dateTime(zoomed.start)}</p>
+        <label className="check"><input type="checkbox" checked={selected(zoomed)} onChange={() => toggle([zoomed.track_id], !selected(zoomed))} /><span>{t('review.include')}</span></label>
+        <div className="row">
+          <button type="button" disabled={large === 0} onClick={() => setLarge(large! - 1)}>{t('review.previous')}</button>
+          <button type="button" disabled={large === visit.length - 1} onClick={() => setLarge(large! + 1)}>{t('review.next')}</button>
+          <button type="button" className="link" onClick={() => { setLarge(null); setWatch(zoomed); }}>{t('review.watch')}</button>
+        </div>
+      </Modal>}
     </>}
     {item.candidates.map((c, i) => <Identity key={i} id={c} />)}
     <div className="row names">

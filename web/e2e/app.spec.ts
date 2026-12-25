@@ -99,6 +99,11 @@ test('one visit is one card, and a wrong picture can be left out', async ({ page
   await expect(page.getByRole('button', { name: 'Picture 1' })).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByRole('button', { name: 'Picture 2' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: 'Confirm 1 as Rex' })).toBeEnabled();
+  // Holding enlarges and leaves the choice as it was.
+  await page.getByRole('button', { name: 'Picture 2' }).click({ delay: 700 });
+  await expect(page.getByRole('dialog').getByRole('checkbox', { name: 'Include this picture' })).toBeChecked();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('button', { name: 'Picture 2' })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('review can leave a subject unknown', async ({ page }) => {
