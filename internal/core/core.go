@@ -54,6 +54,9 @@ type Core struct {
 	Loc      *time.Location
 
 	lastAsset sync.Map // chat session → last cited asset; never persisted
+
+	exportMu  sync.Mutex
+	lastSweep time.Time // only the housekeeping loop and startup use it
 }
 
 // New wires the core from configuration. The database must be migrated.

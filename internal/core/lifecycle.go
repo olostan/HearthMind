@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/olostan/HearthMind/internal/evidence"
 )
@@ -280,6 +281,10 @@ func (c *Core) Erase(ctx context.Context, actor, id string) error {
 	if err := c.sweepStaging(ctx); err != nil {
 		return err
 	}
+	// The shared copy goes now, not at the next export pass.
+	if err := c.SyncExport(ctx); err != nil {
+		return err
+	}
 	if err := c.Reproject(ctx, id); err != nil {
 		return err
 	}
@@ -348,6 +353,11 @@ func (c *Core) Recover(ctx context.Context) error {
 			c.Log.Warn("removal still pending", "asset", id, "error", err)
 		}
 	}
+	// Walking the volumes is only needed after a crash: at start, then rarely.
+	if time.Since(c.lastSweep) < time.Hour {
+		return nil
+	}
+	c.lastSweep = time.Now()
 	return c.sweep(ctx)
 }
 
@@ -457,6 +467,8 @@ func (c *Core) SyncExport(ctx context.Context) error {
 	if c.Cfg.ExportDir == "" {
 		return nil
 	}
+	c.exportMu.Lock()
+	defer c.exportMu.Unlock()
 	root := filepath.Join(c.Cfg.ExportDir, "library")
 	type item struct{ vol, key, sidecar string }
 	want := map[string]item{}
