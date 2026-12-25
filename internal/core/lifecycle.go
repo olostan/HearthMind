@@ -129,6 +129,15 @@ func (c *Core) ReplayRevocations(ctx context.Context) error {
 					return err
 				}
 			}
+		case "no_identify":
+			if err := c.tx(ctx, func(t *sql.Tx) error {
+				if err := exec(ctx, t, "UPDATE entities SET no_identify=1 WHERE id=?", e.Key); err != nil {
+					return err
+				}
+				return exec(ctx, t, "DELETE FROM identity_samples WHERE entity_id=?", e.Key)
+			}); err != nil {
+				return err
+			}
 		case "receipt":
 			if err := c.DeleteReceipt(ctx, "recovery", e.Key); err != nil && !errors.Is(err, ErrNotFound) {
 				return err

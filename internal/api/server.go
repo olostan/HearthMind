@@ -418,6 +418,58 @@ func (s *Server) Handler() http.Handler {
 	a("POST /api/v1/entities/{id}/forget", func(_ http.ResponseWriter, r *http.Request, ses session) (any, error) {
 		return accepted, c.Forget(ctx(r), ses.user.ID, id(r))
 	})
+	a("DELETE /api/v1/entities/{id}/samples/{sample}", func(_ http.ResponseWriter, r *http.Request, ses session) (any, error) {
+		return accepted, c.RemoveSample(ctx(r), ses.user.ID, id(r), r.PathValue("sample"))
+	})
+	a("PUT /api/v1/entities/{id}/restrictions", func(w http.ResponseWriter, r *http.Request, ses session) (any, error) {
+		var in core.Restrictions
+		if err := body(w, r, &in); err != nil {
+			return nil, err
+		}
+		return accepted, c.Restrict(ctx(r), ses.user.ID, id(r), in)
+	})
+	a("POST /api/v1/entities/{id}/promote", func(w http.ResponseWriter, r *http.Request, ses session) (any, error) {
+		var in struct {
+			Name string `json:"name"`
+		}
+		if err := body(w, r, &in); err != nil {
+			return nil, err
+		}
+		return accepted, c.Promote(ctx(r), ses.user.ID, id(r), in.Name)
+	})
+	h("POST /api/v1/entities/{id}/location", func(w http.ResponseWriter, r *http.Request, ses session) (any, error) {
+		var in struct {
+			Location string     `json:"location"`
+			At       *time.Time `json:"at"`
+		}
+		if err := body(w, r, &in); err != nil {
+			return nil, err
+		}
+		return accepted, c.StateLocation(ctx(r), ses.user.ID, id(r), in.Location, in.At)
+	})
+	h("GET /api/v1/transparency", func(_ http.ResponseWriter, r *http.Request, _ session) (any, error) {
+		return c.Transparency(ctx(r))
+	})
+	h("GET /api/v1/coverage", func(_ http.ResponseWriter, r *http.Request, _ session) (any, error) {
+		q := r.URL.Query()
+		from, err := parseTime(q.Get("from"))
+		if err != nil {
+			return nil, err
+		}
+		to, err := parseTime(q.Get("to"))
+		if err != nil {
+			return nil, err
+		}
+		end := c.Now()
+		if to != nil {
+			end = *to
+		}
+		start := end.Add(-24 * time.Hour)
+		if from != nil {
+			start = *from
+		}
+		return list(c.Coverage(ctx(r), start.UnixMilli(), end.UnixMilli(), q.Get("camera")))
+	})
 	h("GET /api/v1/review", func(_ http.ResponseWriter, r *http.Request, _ session) (any, error) {
 		return list(c.ReviewQueue(ctx(r)))
 	})

@@ -75,7 +75,10 @@ type Sighting struct {
 
 type EntityDetail struct {
 	Entity
-	Sightings []Sighting `json:"sightings"`
+	Sightings    []Sighting       `json:"sightings"`
+	SampleList   []Sample         `json:"sample_list"`
+	Stated       []StatedLocation `json:"stated_locations"`
+	Restrictions Restrictions     `json:"restrictions"`
 }
 
 // EntityDetail returns an identity and its recent sightings on cameras where
@@ -106,6 +109,16 @@ func (c *Core) EntityDetail(ctx context.Context, id string) (EntityDetail, error
 		JOIN processor_runs r ON r.id=t.run_id AND r.status='current' JOIN media_assets a ON a.id=t.asset_id
 		JOIN cameras c ON c.id=a.camera_id AND c.p_identity=1
 		WHERE h.entity_id=? AND h.status='current' AND a.state<>'erased' GROUP BY a.id ORDER BY a.start_at DESC LIMIT 100`, id)
+	if err != nil {
+		return out, err
+	}
+	if out.SampleList, err = c.samples(ctx, id); err != nil {
+		return out, err
+	}
+	if out.Stated, err = c.statedLocations(ctx, id); err != nil {
+		return out, err
+	}
+	err = c.DB.Read.QueryRowContext(ctx, "SELECT no_identify,no_routines FROM entities WHERE id=?", id).Scan(&out.Restrictions.NoIdentify, &out.Restrictions.NoRoutines)
 	return out, err
 }
 

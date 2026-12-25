@@ -202,6 +202,15 @@ Answer      {session_id,mode:"deterministic"|"llm_routed"|"cloud_routed",intent,
 - All history is dropped when anything is erased, forgotten or restricted.
 - `PUT /privacy/cloud` (A) `{enabled}` → CloudStatus (422 when no provider is configured); `GET /privacy/cloud/dispatches` (A) → `{items:[{at,model,sent}]}`.
 
+### Household records, restrictions and transparency
+- `GET /entities/{id}` → Entity plus `sightings:[{asset_id,start,camera_name,confidence,certainty}]`, `sample_list:[{id,kind,asset_id,start_ms,end_ms,camera_name,time}]`, `stated_locations:[{location,time,author}]`, `restrictions:{no_identify,no_routines}`.
+- `DELETE /entities/{id}/samples/{sample}` (A) → 202.
+- `PUT /entities/{id}/restrictions` (A) `{no_identify,no_routines}` → 202. `no_identify` deletes samples and automatic suggestions for that subject; labels a person set stay.
+- `POST /entities/{id}/promote` (A) `{name?}` → 202 (visitor → person).
+- `POST /entities/{id}/location` `{location,at?}` → 202. Shown as `user_said` in `/state` until a later sighting.
+- `GET /coverage?from&to&camera` → `{items:[Coverage]}` (default: last 24 h).
+- `GET /transparency` → `{cameras:[Camera+{processing:[processor]}],subjects:[{id,name,kind,samples,no_identify,no_routines}],retention:{visitor_retention_hours},outbound:{push,cloud:CloudStatus},backup:{configured,include_evidence},local_model_server}`.
+
 ### Additions
 - `GET /auth/me` and `POST /auth/login` also return `timezone` (household).
 - `?language=en|uk` applies to every endpoint that returns server-written text.

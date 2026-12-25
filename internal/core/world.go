@@ -57,7 +57,7 @@ func (c *Core) rebuildLastSeen(ctx context.Context, t q) error {
 	if err := exec(ctx, t, "DELETE FROM beliefs WHERE prop='last_seen'"); err != nil {
 		return err
 	}
-	return exec(ctx, t, `INSERT INTO beliefs(prop,subject,value,confidence,basis,observed_at,expires_at,support)
+	if err := exec(ctx, t, `INSERT INTO beliefs(prop,subject,value,confidence,basis,observed_at,expires_at,support)
 		SELECT 'last_seen', entity_id, json_object('camera_id',camera_id), score,
 			CASE certainty WHEN 'confirmed' THEN 'user_said' ELSE 'inferred' END,
 			at, at+?, json_array(json_object('asset_id',asset_id,'start_ms',start_ms,'end_ms',end_ms))
@@ -68,7 +68,20 @@ func (c *Core) rebuildLastSeen(ctx context.Context, t q) error {
 			JOIN media_assets a ON a.id=t.asset_id
 			JOIN cameras c ON c.id=a.camera_id AND c.p_identity=1
 			WHERE h.status='current' AND h.certainty IN ('confirmed','likely') AND a.start_at IS NOT NULL AND a.state<>'erased')
-		WHERE n=1`, c.Cfg.PresenceStale.Std().Milliseconds())
+		WHERE n=1`, c.Cfg.PresenceStale.Std().Milliseconds()); err != nil {
+		return err
+	}
+	// A person's later statement outranks an earlier sighting, and only that.
+	return exec(ctx, t, `INSERT INTO beliefs(prop,subject,value,confidence,basis,observed_at,expires_at,support)
+		SELECT 'last_seen', entity_id, json_object('location',location), 1, 'user_said', at, at+?, '[]'
+		FROM (SELECT c.target_id AS entity_id, json_extract(c.payload,'$.location') AS location, json_extract(c.payload,'$.at') AS at,
+			ROW_NUMBER() OVER (PARTITION BY c.target_id ORDER BY json_extract(c.payload,'$.at') DESC, c.created_at DESC) AS n
+			FROM corrections c JOIN entities e ON e.id=c.target_id AND e.status='active'
+			WHERE c.type='location' AND json_extract(c.payload,'$.location') IS NOT NULL)
+		WHERE n=1
+		ON CONFLICT(prop,subject) DO UPDATE SET value=excluded.value, confidence=1, basis='user_said',
+			observed_at=excluded.observed_at, expires_at=excluded.expires_at, support='[]'
+		WHERE excluded.observed_at>beliefs.observed_at`, c.Cfg.PresenceStale.Std().Milliseconds())
 }
 
 type Belief struct {
@@ -127,7 +140,7 @@ func (c *Core) LastSeen(ctx context.Context) ([]Belief, error) {
 		}
 		out = append(out, b)
 		return nil
-	}, `SELECT e.id,e.name,c.name,c.location,b.confidence,b.basis,b.observed_at,b.expires_at,b.support FROM entities e
+	}, `SELECT e.id,e.name,c.name,COALESCE(json_extract(b.value,'$.location'),c.location),b.confidence,b.basis,b.observed_at,b.expires_at,b.support FROM entities e
 		LEFT JOIN beliefs b ON b.prop='last_seen' AND b.subject=e.id
 		LEFT JOIN cameras c ON c.id=json_extract(b.value,'$.camera_id')
 		WHERE e.status='active' ORDER BY e.name`)

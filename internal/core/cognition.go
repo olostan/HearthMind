@@ -91,7 +91,7 @@ func (c *Core) Cognize(ctx context.Context) error {
 			}
 			return nil
 		}, `SELECT h.entity_id,a.start_at+t.start_ms FROM identity_hypotheses h
-			JOIN entities e ON e.id=h.entity_id AND e.status='active' JOIN tracks t ON t.id=h.track_id
+			JOIN entities e ON e.id=h.entity_id AND e.status='active' AND e.no_routines=0 JOIN tracks t ON t.id=h.track_id
 			JOIN processor_runs r ON r.id=t.run_id AND r.status='current' JOIN media_assets a ON a.id=t.asset_id
 			JOIN cameras c ON c.id=a.camera_id AND c.p_identity=1
 			WHERE h.status='current' AND h.certainty IN ('confirmed','likely') AND a.start_at>=? AND a.state<>'erased'`, from.UnixMilli())

@@ -124,7 +124,7 @@ func (c *Core) match(ctx context.Context, t q, trackID string) error {
 			}
 			return nil
 		}, `SELECT e.id,e.kind,s.vec FROM identity_samples s JOIN entities e ON e.id=s.entity_id
-			WHERE e.status='active' AND s.kind=? AND s.model_rev=? AND s.track_id<>?
+			WHERE e.status='active' AND e.no_identify=0 AND s.kind=? AND s.model_rev=? AND s.track_id<>?
 			AND NOT EXISTS(SELECT 1 FROM identity_hypotheses h WHERE h.track_id=? AND h.entity_id=e.id AND h.status='rejected')`,
 			m.kind, m.rev, trackID, trackID)
 		if err != nil {
@@ -282,7 +282,13 @@ func (c *Core) Correct(ctx context.Context, userID string, in Correction) (strin
 			if err := exec(ctx, t, "DELETE FROM identity_samples WHERE track_id=?", in.TrackID); err != nil {
 				return err
 			}
-			if in.EntityID != nil && cam.Policy.Identity {
+			var restricted bool
+			if in.EntityID != nil {
+				if err := t.QueryRowContext(ctx, "SELECT no_identify FROM entities WHERE id=?", *in.EntityID).Scan(&restricted); err != nil {
+					return err
+				}
+			}
+			if in.EntityID != nil && cam.Policy.Identity && !restricted {
 				if err := exec(ctx, t, `INSERT INTO identity_samples(id,entity_id,track_id,kind,model_rev,vec,created_at)
 					SELECT lower(hex(randomblob(16))),?,track_id,kind,model_rev,vec,? FROM track_embeddings WHERE track_id=?`,
 					*in.EntityID, c.now(), in.TrackID); err != nil {
