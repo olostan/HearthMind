@@ -225,7 +225,7 @@ func (c *Config) Defaults() {
 	for _, name := range []string{"probe", "perceive", "transcribe", "identify", "describe"} {
 		p := c.Processors[name]
 		// perceive and transcribe changed their output contract.
-		def(&p.Version, map[string]string{"perceive": "2", "transcribe": "2", "describe": "2"}[name])
+		def(&p.Version, map[string]string{"perceive": "2", "transcribe": "3", "describe": "2"}[name])
 		def(&p.Version, "1")
 		c.Processors[name] = p
 	}

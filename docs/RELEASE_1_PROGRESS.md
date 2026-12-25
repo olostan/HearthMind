@@ -22,9 +22,11 @@ mean the plan's exit criterion is met.
 | C7 supplies | notes, purchases, "ran out", receipt photo and OCR with line review, repeat-purchase hint | OCR measured on rendered receipts only |
 | C8 hardening | operations guide, CI, load test, security self-review, encrypted scheduled backup and drill, retention, reprocessing and comparison, metrics, diagnostics | 30-day soak; independent security review; model upgrade regression on real data |
 
-Known weak results: sound recognition found 24 of 55 test clips and no alarms; a
-clip is transcribed in one language only; speaker labels are untested for
-same-gender or overlapping voices.
+Known weak results: sound recognition found 24 of 55 test clips and no alarms;
+speaker
+labels are untested for same-gender or overlapping voices. English and Ukrainian
+are chosen per stretch between pauses; a switch inside a sentence without a pause
+is untested.
 
 ## Deviations from the plan
 

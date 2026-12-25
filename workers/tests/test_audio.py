@@ -70,5 +70,46 @@ def test_speaker_field_is_present_and_local():
         words = [Word(0.0, 1.0, " hi")]
 
     # The only voice with text is S1, even if an earlier voice had none.
-    assert transcribe.attribute([Segment()], [(0.0, 1.0, "S2")])[0]["speaker"] == "S1"
-    assert transcribe.attribute([Segment()], [])[0]["speaker"] is None
+    assert transcribe.attribute([(0.0, "en", Segment())], [(0.0, 1.0, "S2")])[0]["speaker"] == "S1"
+    assert transcribe.attribute([(0.0, "en", Segment())], [])[0]["speaker"] is None
+
+
+def test_each_stretch_gets_its_own_language(monkeypatch):
+    """A clip that switches language is decoded piece by piece."""
+    rate = transcribe.SAMPLE_RATE
+    spans = [(0, 2 * rate), (3 * rate, 5 * rate), (6 * rate, 8 * rate)]
+    detected = iter([{"en": 0.98, "uk": 0.01}, {"uk": 0.97}, {"en": 0.4, "uk": 0.45}])
+    decoded = []
+
+    class Word:
+        def __init__(self, probability):
+            self.start, self.end, self.word, self.probability = 0.0, 1.0, "w", probability
+
+    class Segment:
+        def __init__(self, probability):
+            self.text, self.start, self.end = "w", 0.0, 1.0
+            self.no_speech_prob, self.avg_logprob = 0.0, -0.1
+            self.words = [Word(probability)]
+
+    class Model:
+        def detect_language(self, audio):
+            return None, None, list(next(detected).items())
+
+        def transcribe(self, audio, language, **kwargs):
+            decoded.append(language)
+            return [Segment({"en": 0.9, "uk": 0.5}[language])], None
+
+    monkeypatch.setattr(transcribe, "whisper", Model)
+    monkeypatch.setattr(transcribe, "pieces", lambda audio: spans)
+    out = transcribe.speech(np.full(8 * rate, 0.01, np.float32), None)
+    # Sure pieces are decoded once; the unsure one twice, keeping the surer text.
+    assert decoded == ["en", "uk", "en", "uk"]
+    assert [(offset, code) for offset, code, _ in out] == [(0.0, "en"), (3.0, "uk"), (6.0, "en")]
+
+
+def test_quiet_speech_is_brought_up_without_amplifying_silence():
+    tone = np.sin(np.linspace(0, 6000, 48000, dtype=np.float32))
+    audio = np.concatenate([tone * 0.8, np.zeros(48000, np.float32), tone * 0.008])
+    out = transcribe.even(audio)
+    assert out[-24000:].std() > 0.2 and not out[72000:80000].any()
+    assert transcribe.even(np.full(16000, 1e-5, np.float32)).max() < 0.01

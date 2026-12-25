@@ -2,6 +2,7 @@ package core
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -82,6 +83,8 @@ type TranscribeResult struct {
 		Text       string   `json:"text"`
 		Confidence *float64 `json:"confidence"`
 		Speaker    *string  `json:"speaker"`
+		// Language of this stretch; a clip may switch.
+		Language *string `json:"language"`
 	} `json:"segments"`
 	Sounds []Sound `json:"sounds"`
 }
@@ -346,7 +349,8 @@ func parseResult(processor string, raw []byte, cam Camera) (any, []Artifact, err
 			return nil, nil, err
 		}
 		for _, s := range r.Segments {
-			if !validSpan(s.StartMS, s.EndMS) || len(s.Text) > 4000 || (s.Speaker != nil && len(*s.Speaker) > 8) {
+			if !validSpan(s.StartMS, s.EndMS) || len(s.Text) > 4000 || (s.Speaker != nil && len(*s.Speaker) > 8) ||
+				(s.Language != nil && *s.Language != "en" && *s.Language != "uk") {
 				return nil, nil, invalid("invalid segment")
 			}
 		}
@@ -547,7 +551,7 @@ func (c *Core) applyTranscribe(ctx context.Context, t q, l leased, runID string,
 	var all []string
 	for _, s := range r.Segments {
 		if err := exec(ctx, t, "INSERT INTO transcripts(id,run_id,asset_id,language,start_ms,end_ms,text,confidence,speaker) VALUES(?,?,?,?,?,?,?,?,?)",
-			NewID(), runID, l.assetID, r.Language, s.StartMS, s.EndMS, s.Text, s.Confidence, s.Speaker); err != nil {
+			NewID(), runID, l.assetID, cmp.Or(s.Language, r.Language), s.StartMS, s.EndMS, s.Text, s.Confidence, s.Speaker); err != nil {
 			return err
 		}
 		all = append(all, s.Text)

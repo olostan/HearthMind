@@ -40,7 +40,7 @@ uv run pytest && uv run ruff check .
 | `probe@1` | metadata, thumbnail, proxy |
 | `perceive@2` | tracks, keyframes, attention `segments`, geometric `interactions` (`near`, `carrying`) |
 | `identify@1` | face, body and pet vectors |
-| `transcribe@2` | English/Ukrainian speech with per-clip speaker labels, and `sounds` from a closed label set |
+| `transcribe@3` | English/Ukrainian speech, language chosen per stretch between pauses, with per-clip speaker labels, and `sounds` from a closed label set |
 
 `interactions` are 2-D hypotheses: `near` is nearness in the image (only pairs involving a
 person, cat or dog); `carrying` needs a small object moving with a person. Speaker labels

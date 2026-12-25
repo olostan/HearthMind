@@ -99,5 +99,5 @@ def test_revs_follow_the_contract(capsys):
     assert models.main(["revs"]) == 0
     rows = [line.split("\t") for line in capsys.readouterr().out.splitlines()]
     assert [r[0] for r in rows] == ["probe", "perceive", "identify", "transcribe", "embed", "ocr"]
-    assert [r[2] for r in rows[:4]] == ["1", "2", "1", "2"]
+    assert [r[2] for r in rows[:4]] == ["1", "2", "1", "3"]
     assert all(len(r) == 2 for r in rows[4:])

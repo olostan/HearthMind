@@ -164,3 +164,20 @@ wheels bundle FFmpeg with x264 (GPL) — review before redistributing built envi
 - `onnxruntime-gpu` is an optional extra that overlaps the CPU wheel (README, "GPU").
 - Each GPU burst reloads models; CPU mode keeps one child with loaded models.
 - A lease that is lost or a daemon restart is not GPU fencing (ADR-0009).
+
+## Switching between English and Ukrainian
+
+Word error rate on clips made by joining FLEURS utterances in alternating
+languages (different speakers, pauses of 0.05 to 1 s), `speech-whisper-small`,
+int8, CPU:
+
+| Approach | WER |
+|---|---|
+| one language per clip (`transcribe@2`) | 54-67 % |
+| faster-whisper `multilingual=True` | 56-73 % |
+| language per stretch between pauses, volume evened first (`transcribe@3`) | 20-24 % |
+
+The source recordings differ in loudness by up to 200 times; without evening the
+volume the last row is about 40 %. Single-language clips stay near 18-20 %.
+`transcribe@3` runs at about 3.5 times real time on these clips. A switch inside
+a sentence with no pause was not measured.
