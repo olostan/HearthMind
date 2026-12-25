@@ -65,6 +65,11 @@ class JobClient:
             raise CoreUnavailable(f"HTTP {response.status_code}")
         return response
 
+    def model_choice(self) -> dict[str, str]:
+        """Models an administrator picked in the web app; empty means the defaults."""
+        response = self._send("GET", "/internal/v1/models")
+        return response.json() if response.status_code == 200 else {}
+
     def claim(self, processors: list[dict]) -> Job | None:
         response = self._send("POST", "/internal/v1/jobs/claim", json={"processors": processors})
         if response.status_code == 204:

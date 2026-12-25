@@ -116,3 +116,37 @@ func TestChangePassword(t *testing.T) {
 	_, _, _, err = w.c.Login(w.ctx, "admin", "another long one")
 	w.ok(err)
 }
+
+func TestChoosingAModel(t *testing.T) {
+	w := newWorld(t)
+	dir := t.TempDir()
+	lock := filepath.Join(dir, "lock.json")
+	w.ok(os.WriteFile(lock, []byte(`{"models":{
+		"detector-rfdetr-nano":{"revision":"aaaaaaaaaaaaaaaa","files":{"m":{"size":1}}},
+		"detector-dfine-s":{"revision":"bbbbbbbbbbbbbbbb","files":{"m":{"size":1}}}}}`), 0o600))
+	w.c.Cfg.ModelCatalog = config.ModelCatalog{Lock: lock, Dir: dir}
+	w.c.Cfg.Processors = map[string]config.Processor{"perceive": {Version: "2", ModelRev: "detector-rfdetr-nano@aaaaaaaaaaaa"}}
+	choose := map[string]string{"role": "detector", "name": "detector-dfine-s"}
+	w.call("PUT", "/api/v1/models", choose, 422, nil) // not downloaded
+	w.ok(os.MkdirAll(filepath.Join(dir, "detector-dfine-s"), 0o700))
+	w.ok(os.WriteFile(filepath.Join(dir, "detector-dfine-s", "m"), []byte("x"), 0o600))
+	w.call("PUT", "/api/v1/models", choose, 200, nil)
+
+	var roles struct {
+		Items []struct{ Role, Selected string }
+	}
+	w.call("GET", "/api/v1/models", nil, 200, &roles)
+	if len(roles.Items) != 1 || roles.Items[0].Selected != "detector-dfine-s" {
+		t.Fatalf("roles: %+v", roles.Items)
+	}
+	got, err := w.c.Processors(w.ctx)
+	w.ok(err)
+	if got[0].ModelRev != "detector-dfine-s@bbbbbbbbbbbb" {
+		t.Fatalf("rev: %s", got[0].ModelRev)
+	}
+	var chosen map[string]string
+	w.call("GET", "/internal/v1/models", nil, 200, &chosen)
+	if chosen["detector"] != "detector-dfine-s" {
+		t.Fatalf("worker told %v", chosen)
+	}
+}

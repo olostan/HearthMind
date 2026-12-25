@@ -50,6 +50,13 @@ func (s *Server) workerRoutes(mux *http.ServeMux) {
 		}
 		return in, nil
 	}
+	mux.Handle("GET /internal/v1/models", s.worker(func(w http.ResponseWriter, r *http.Request, _ string) error {
+		chosen, err := c.ChosenModels(r.Context())
+		if err == nil {
+			writeJSON(w, http.StatusOK, chosen)
+		}
+		return err
+	}))
 	mux.Handle("POST /internal/v1/jobs/claim", s.worker(func(w http.ResponseWriter, r *http.Request, name string) error {
 		var in struct {
 			Processors []core.Capability `json:"processors"`

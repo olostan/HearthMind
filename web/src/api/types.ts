@@ -150,3 +150,4 @@ export interface RingStatus {
 export interface RingCamera { ref: string; name: string; has_subscription: boolean; selected: boolean; identity: boolean }
 export interface Overview { clips: number; analysed: number; pending: number; failed: number; people: number; recognised: number; backup: boolean }
 export interface Check { id: string; code: string; status: 'ok' | 'warn' | 'fail' | 'info'; params?: Record<string, unknown>; fix?: string }
+export interface ModelRole { role: string; selected: string; options: { name: string; size_mb: number; installed: boolean }[] }

@@ -20,7 +20,10 @@ func (c *Core) enqueue(ctx context.Context, t q, processor, assetID string, cam 
 	if err != nil {
 		return err
 	}
-	p, ok := c.Cfg.Processors[processor]
+	p, ok, err := c.processor(ctx, t, processor)
+	if err != nil {
+		return err
+	}
 	if !ok || !cam.Policy.Allows(processor, pause) {
 		return nil
 	}

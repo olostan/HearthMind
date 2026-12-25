@@ -156,6 +156,19 @@ func (s *Server) setupRoutes(user, admin func(string, handler)) {
 		n, err := c.RetryFailed(r.Context(), ses.user.ID)
 		return map[string]any{"retried": n}, err
 	})
+	admin("GET /api/v1/models", func(_ http.ResponseWriter, r *http.Request, _ session) (any, error) {
+		return list(c.Models(r.Context()))
+	})
+	admin("PUT /api/v1/models", func(w http.ResponseWriter, r *http.Request, ses session) (any, error) {
+		var in struct {
+			Role string `json:"role"`
+			Name string `json:"name"`
+		}
+		if err := body(w, r, &in); err != nil {
+			return nil, err
+		}
+		return map[string]any{}, c.SelectModel(r.Context(), ses.user.ID, in.Role, in.Name)
+	})
 	user("GET /api/v1/overview", func(_ http.ResponseWriter, r *http.Request, _ session) (any, error) {
 		o, err := c.Overview(r.Context())
 		return map[string]any{"clips": o.Clips, "analysed": o.Analysed, "pending": o.Pending, "failed": o.Failed,

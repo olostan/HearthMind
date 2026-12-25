@@ -169,7 +169,10 @@ type ProcessorInfo struct {
 func (c *Core) Processors(ctx context.Context) ([]ProcessorInfo, error) {
 	out := []ProcessorInfo{}
 	for _, name := range processorNames {
-		p, ok := c.Cfg.Processors[name]
+		p, ok, err := c.processor(ctx, c.DB.Read, name)
+		if err != nil {
+			return nil, err
+		}
 		if !ok {
 			continue
 		}

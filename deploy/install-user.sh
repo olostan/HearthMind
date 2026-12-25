@@ -127,6 +127,8 @@ if [ $dry = 0 ]; then
   [ -s "$etc/ring-control.token" ] || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' >"$etc/ring-control.token"
   grep -q '^control_token_file' "$etc/ring.toml" ||
     printf 'control_token_file = "%s"\n' "$etc/ring-control.token" >>"$etc/ring.toml"
+  grep -q '^model_catalog:' "$etc/hearthmind.yaml" ||
+    printf 'model_catalog: {lock: "%s", dir: "%s"}\n' "$lock" "$models" >>"$etc/hearthmind.yaml"
   grep -q '^ring_control:' "$etc/hearthmind.yaml" ||
     printf 'ring_control: {url: "http://127.0.0.1:18092", token_file: "%s"}\n' "$etc/ring-control.token" >>"$etc/hearthmind.yaml"
   if [ $lan = 1 ]; then

@@ -117,6 +117,13 @@ type RingControl struct {
 	TokenFile string `yaml:"token_file"`
 }
 
+// ModelCatalog tells the core which pinned models exist and are downloaded, so
+// an administrator can choose between them in the web app.
+type ModelCatalog struct {
+	Lock string `yaml:"lock"`
+	Dir  string `yaml:"dir"`
+}
+
 type Config struct {
 	Database string   `yaml:"database"`
 	Listen   string   `yaml:"listen"`
@@ -143,6 +150,7 @@ type Config struct {
 	Cloud        Cloud                `yaml:"cloud"`
 	LAN          LAN                  `yaml:"lan"`
 	RingControl  RingControl          `yaml:"ring_control"`
+	ModelCatalog ModelCatalog         `yaml:"model_catalog"`
 	// Path is the file this configuration came from.
 	Path          string   `yaml:"-"`
 	Identity      Identity `yaml:"identity"`

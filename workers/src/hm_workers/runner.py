@@ -95,6 +95,19 @@ class Heartbeat:
         self._thread.join(timeout=70)
 
 
+def follow_choice(choice: dict[str, str], defaults: dict[str, str | None]) -> None:
+    """Point HM_*_MODEL at the chosen models, or back at what the operator set."""
+    for role, initial in defaults.items():
+        name = choice.get(role)
+        # Only pinned models of that role; anything else is ignored.
+        if name and name.startswith(f"{role}-") and name in models.load_lock():
+            os.environ[f"HM_{role.upper()}_MODEL"] = name
+        elif initial is None:
+            os.environ.pop(f"HM_{role.upper()}_MODEL", None)
+        else:
+            os.environ[f"HM_{role.upper()}_MODEL"] = initial
+
+
 class Runner:
     def __init__(self, client: JobClient, coordinator, settings: Settings,
                  capabilities: list[dict], executor_factory=Executor):
@@ -104,6 +117,9 @@ class Runner:
         self.stopping = threading.Event()
         self.unsafe = False
         self._cpu_executor = None
+        self._choice: dict[str, str] = {}
+        self._asked = float("-inf")
+        self._initial = {r: os.environ.get(f"HM_{r.upper()}_MODEL") for r in ("detector", "speech")}
 
     def _uses_gpu(self, job: Job) -> bool:
         return self.settings.device == "cuda" and job.processor in GPU_PROCESSORS
@@ -117,6 +133,7 @@ class Runner:
         """Claim and run work. False means the caller should back off."""
         if self.unsafe:
             return False
+        self._follow_models()
         job = self.client.claim(self.capabilities)
         if job is None:
             return False
@@ -130,6 +147,20 @@ class Runner:
             self.unsafe = True
             log.critical("unsafe state: a processor child could not be stopped")
         return True
+
+    def _follow_models(self) -> None:
+        """Reload when the models chosen in the web app change."""
+        if time.monotonic() - self._asked < 15:
+            return
+        self._asked = time.monotonic()
+        choice = self.client.model_choice()
+        if choice == self._choice:
+            return
+        self._choice = choice
+        follow_choice(choice, self._initial)
+        self.close()  # the child holds the old models
+        self.capabilities = advertised(self.settings.processors)
+        log.info("models changed")
 
     def _gpu_burst(self, job: Job) -> bool:
         """One lease covers a bounded batch; the child exits before the lease is released."""

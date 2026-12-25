@@ -6,10 +6,11 @@ import time
 import httpx
 import pytest
 
+from hm_workers import models
 from hm_workers.client import JobClient
 from hm_workers.compute import Busy, Grant, NoneCoordinator, Unavailable
 from hm_workers.executor import Cancelled, Crashed, Executor
-from hm_workers.runner import Runner, Settings
+from hm_workers.runner import Runner, Settings, follow_choice
 
 SLEEPER = [sys.executable, "-c", "import sys,time; sys.stdin.readline(); time.sleep(60)"]
 
@@ -20,6 +21,7 @@ class Core:
     def __init__(self, media: bytes, processor="probe", jobs=1, lease=60.0):
         self.media, self.calls, self.uploads = media, [], {}
         self.heartbeat_status = 200
+        self.choice: dict[str, str] = {}
         self.complete_statuses: list[int] = []
         self.queue = [{"id": f"j{i}", "generation": 1, "processor": processor, "version": "1",
                        "model_rev": "", "asset_id": "a", "lease_seconds": lease, "params": {},
@@ -28,6 +30,8 @@ class Core:
     def __call__(self, request: httpx.Request) -> httpx.Response:
         assert request.headers["authorization"] == "Bearer secret"
         parts = request.url.path.split("/")[3:]
+        if parts == ["models"]:
+            return httpx.Response(200, json=self.choice)
         self.calls.append(parts)
         if parts == ["jobs", "claim"]:
             if not self.queue:
@@ -200,3 +204,16 @@ def test_executor_timeout_crash_and_cancel():
     dead = Executor({}, [sys.executable, "-c", "raise SystemExit(3)"])
     with pytest.raises(Crashed):
         dead.run({}, lambda: False, 10)
+
+
+def test_the_chosen_model_is_followed_and_dropped(monkeypatch):
+    monkeypatch.delenv("HM_SPEECH_MODEL", raising=False)
+    monkeypatch.setenv("HM_DETECTOR_MODEL", "detector-rfdetr-nano")
+    defaults = {"detector": "detector-rfdetr-nano", "speech": None}
+    follow_choice({"detector": "detector-dfine-s", "speech": "speech-whisper-turbo"}, defaults)
+    assert models.selected("detector") == "detector-dfine-s"
+    assert models.selected("speech") == "speech-whisper-turbo"
+    # Nothing chosen any more, or nonsense: back to what the operator set.
+    follow_choice({"speech": "../etc"}, defaults)
+    assert models.selected("detector") == "detector-rfdetr-nano"
+    assert models.selected("speech") == "speech-whisper-small"

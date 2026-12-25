@@ -1,12 +1,32 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { api } from '../api/client';
-import type { Check, List } from '../api/types';
+import type { Check, List, ModelRole } from '../api/types';
 import { ActionStatus, Card, Loaded, Page, useAction } from '../components/ui';
 import { useI18n, type Key } from '../i18n';
 import { useSession } from '../Shell';
 
 const GROUPS = ['fail', 'warn', 'info', 'ok'] as const;
+
+function Models() {
+  const { t } = useI18n();
+  const q = useQuery({ queryKey: ['models'], queryFn: () => api<List<ModelRole>>('/models') });
+  const save = useAction((body: { role: string; name: string }) => api('/models', { method: 'PUT', body }), ['models', 'system', 'diagnostics']);
+  return <Card title={t('models.title')}>
+    <Loaded q={q}>{(l) => l.items.length === 0 ? <p>{t('models.none')}</p> : <>
+      {l.items.map((r) => <fieldset key={r.role}>
+        <legend>{t(`models.role.${r.role}` as Key)}</legend>
+        {r.options.map((o) => <label key={o.name} className="check">
+          <input type="radio" name={r.role} checked={o.name === r.selected} disabled={!o.installed || save.isPending}
+            onChange={() => save.mutate({ role: r.role, name: o.name })} />
+          <span>{t(`models.${o.name}` as Key)} <span className="muted">{o.size_mb} MB{o.installed ? '' : ` · ${t('models.missing')}`}</span></span>
+        </label>)}
+      </fieldset>)}
+      <p className="muted">{t('models.note')}</p>
+    </>}</Loaded>
+    <ActionStatus m={save} />
+  </Card>;
+}
 
 export function CheckPage() {
   const { t } = useI18n();
@@ -29,5 +49,6 @@ export function CheckPage() {
       })}
       <ActionStatus m={retry} />
     </>}</Loaded>
+    <Models />
   </Page>;
 }

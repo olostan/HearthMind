@@ -105,6 +105,8 @@ if [ $dry = 0 ]; then
   fi
   grep -q '^control_token_file' "$etc/ring.toml" ||
     printf 'control_token_file = "%s"\n' "$etc/ring-control.token" >>"$etc/ring.toml"
+  grep -q '^model_catalog:' "$etc/hearthmind.yaml" ||
+    printf 'model_catalog: {lock: "%s", dir: "%s"}\n' "$lock" "$models" >>"$etc/hearthmind.yaml"
   grep -q '^ring_control:' "$etc/hearthmind.yaml" ||
     printf 'ring_control: {url: "http://127.0.0.1:18092", token_file: "%s"}\n' "$etc/ring-control.token" >>"$etc/hearthmind.yaml"
 fi

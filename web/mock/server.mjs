@@ -251,6 +251,8 @@ function api(req, res, url, body) {
   if (p === '/privacy/pause') { if (role !== 'admin') return fail(403, 'forbidden', 'admin only'); db.pause = body.pause; return send(200, { pause: db.pause }); }
   if (p === '/overview') return send(200, { clips: db.ring?.cameras.some((c) => c.selected) ? 3 : 0, analysed: 3, pending: 0, failed: 0, people: 2, recognised: 1, backup: !!db.backup });
   if (p === '/diagnostics') return list([{ id: 'database', code: 'database.ok', status: 'ok' }, { id: 'jobs', code: 'jobs.failed', status: 'fail', params: { n: 2 }, fix: 'retry' }, { id: 'backup', code: 'backup.off', status: 'warn', fix: '/setup' }]);
+  if (p === '/models' && req.method === 'GET') return list([{ role: 'speech', selected: db.speech ?? 'speech-whisper-small', options: [{ name: 'speech-whisper-small', size_mb: 486, installed: true }, { name: 'speech-whisper-turbo', size_mb: 1621, installed: true }] }]);
+  if (p === '/models') { db.speech = body.name; return send(200, {}); }
   if (p === '/diagnostics/retry') return send(200, { retried: 2 });
   if (p === '/setup/backup') { db.backup = body.dir; return send(200, { key: 'AGE-SECRET-KEY-SYNTHETIC' }); }
   if (p.startsWith('/ring')) {

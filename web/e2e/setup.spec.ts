@@ -29,6 +29,9 @@ test('the system check offers a fix and clips are browsable', async ({ page }) =
   await page.goto('/check');
   await expect(page.getByText('2 processing tasks failed.')).toBeVisible();
   await page.getByRole('button', { name: 'Try again' }).click();
+  const turbo = page.getByRole('radio', { name: /Whisper turbo/ });
+  await turbo.click(); // checked once the server has confirmed
+  await expect(turbo).toBeChecked();
   await page.goto('/clips');
   await expect(page.locator('.tile').first()).toBeVisible();
 });
