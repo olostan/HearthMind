@@ -79,17 +79,29 @@ receives jobs for that revision.
  "fps":15.0,"has_audio":true,"browser_playable":true,
  "artifacts":[{"name":"thumbnail.jpg","kind":"thumbnail","t_ms":6000}]}
 ```
-`perceive@1` (masks in params):
+`perceive@2` (masks in params):
 ```json
 {"sample_fps":5.0,
  "tracks":[{"key":"t1","category":"person|cat|dog|bird|car|truck|bicycle|motorcycle|package|object",
             "label":"raw model class","start_ms":0,"end_ms":4200,"confidence":0.91,
             "boxes":[{"t_ms":0,"x":0.1,"y":0.2,"w":0.2,"h":0.5,"score":0.9}]}],
  "keyframes":[{"name":"kf_001200.jpg","t_ms":1200,"reason":"track_start|track_end|change|interval"}],
- "artifacts":[{"name":"kf_001200.jpg","kind":"keyframe","t_ms":1200}]}
+ "artifacts":[{"name":"kf_001200.jpg","kind":"keyframe","t_ms":1200}],
+ "segments":[{"start_ms":800,"end_ms":2400,"reason":"track_change|interaction|ambiguity|motion","score":0.7}],
+ "interactions":[{"kind":"carrying|near","subject":"t1","object":"t2","start_ms":900,"end_ms":2000,"confidence":0.6}]}
 ```
-`transcribe@1` (only when audio policy allows):
-`{"language":"uk|en|null","segments":[{"start_ms":0,"end_ms":900,"text":"…","confidence":0.6}]}`
+`segments` are attention windows worth a closer look (at most 32). `interactions` are geometric
+relations between tracks of this result (at most 128); they are hypotheses, never actions.
+Keyframes are drawn from the attention windows first.
+
+`transcribe@2` (only when audio policy allows):
+```json
+{"language":"uk|en|null",
+ "segments":[{"start_ms":0,"end_ms":900,"text":"…","confidence":0.6,"speaker":"S1|null"}],
+ "sounds":[{"start_ms":0,"end_ms":2000,"label":"dog_bark","confidence":0.7}]}
+```
+`speaker` labels are local to one clip and never identify anyone. `label` is one of
+`dog_bark cat_meow doorbell knock glass_break alarm baby_cry vehicle door footsteps water`.
 
 `identify@1` — `params.tracks:[{"track_id":"uuid","category":"person","boxes":[…]}]`; the worker
 returns embeddings only and never sees the gallery. Matching happens in the core.
@@ -104,6 +116,12 @@ returns embeddings only and never sees the gallery. Matching happens in the core
 
 OpenAI-compatible `POST /v1/embeddings {"input":["…"],"model":"…"}` →
 `{"model":"exact id","data":[{"index":0,"embedding":[…]}]}` on loopback only.
+
+`POST /v1/ocr` (same loopback service) takes raw `image/jpeg` or `image/png` bytes (≤ 20 MB) and returns
+`{"model":"exact id","width":1000,"height":2000,"lines":[{"text":"МОЛОКО 2,5% 42.90","confidence":0.93,"box":[0.1,0.2,0.6,0.03]}]}`
+with lines in reading order and `box` as normalized `[x,y,w,h]`. Ukrainian and English.
+
+`hm-models revs` prints `name<TAB>model_rev<TAB>processor_version` per processor, then `embed`, then `ocr`.
 
 ## 5. Public API (`/api/v1`)
 

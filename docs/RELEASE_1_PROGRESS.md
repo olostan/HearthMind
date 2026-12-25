@@ -74,3 +74,22 @@ scale (search compares them exactly), slow disks, long-running readers.
 2. Bilingual golden set and identity calibration harness.
 3. Notifications, receipts, backup encryption.
 4. Security review, then the soak once real ingestion is approved.
+
+## Build list to close the gaps
+
+Owner direction (2026-12-24): build everything the design describes. Synthetic
+data only until the approvals above are given. Out of scope per ADR-0006:
+distributed workers, LoRA training, plugins, MCP, Home Assistant.
+
+| Ref | Item | State |
+|---|---|---|
+| B1 | Web Push, quiet hours, per-type mute, daily digest, operational alerts | to do |
+| B2 | Encrypted scheduled backup, retention and eviction policy, disk forecast, restore drill | to do |
+| B3 | Receipts: photo, OCR, line review, supply beliefs | to do |
+| B4 | Attention windows, interactions, sound events, speaker turns, structured actions with verification | to do |
+| B5 | Typed Ask tools, chat history, opt-in cloud text gateway | to do |
+| B6 | Entity and belief history, visitor promotion, episode and belief corrections, person restrictions, transparency | to do |
+| B7 | Reprocessing and model comparison, model registry, diagnostics bundle, metrics | to do |
+| B8 | Golden corpus format, evaluation and threshold calibration harness | to do |
+| B9 | Web screens for B1 to B7, accessibility pass | to do |
+| B10 | Security review, failure tests (disk full, kill during completion and deletion) | to do |
