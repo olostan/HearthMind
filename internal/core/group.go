@@ -12,8 +12,10 @@ import (
 
 const (
 	groupFace = 0.45 // SFace cosine; holds across days
-	groupBody = 0.70 // clothing and shape; only meaningful while clothes are the same
-	groupPet  = 0.75
+	// Set from labelled clips: CLIP finds most pictures of one room alike, and
+	// below these, groups mix people.
+	groupBody = 0.92 // clothing and shape; only meaningful while clothes are the same
+	groupPet  = 0.95
 	bodyHours = 6
 
 	continueGap = 5_000   // ms: lost and found again in the same place
@@ -155,9 +157,18 @@ func cluster(all []glimpse) []int {
 		margin float64
 	}
 	var pairs []pair
+	// Each pair is compared once; merging looks the answer up many times.
+	type relation struct {
+		margin            float32
+		comparable, apart bool
+	}
+	known := make([]relation, len(all)*len(all))
 	for i := range all {
 		for j := i + 1; j < len(all); j++ {
-			if m, ok, _ := affinity(all[i], all[j]); ok && m > 0 {
+			m, ok, apart := affinity(all[i], all[j])
+			known[i*len(all)+j] = relation{float32(m), ok, apart}
+			known[j*len(all)+i] = known[i*len(all)+j]
+			if ok && m > 0 {
 				pairs = append(pairs, pair{i, j, m})
 			}
 		}
@@ -176,10 +187,10 @@ func cluster(all []glimpse) []int {
 		sum, n, clash := 0.0, 0, false
 		for _, i := range members[a] {
 			for _, j := range members[b] {
-				m, ok, apart := affinity(all[i], all[j])
-				clash = clash || apart
-				if ok {
-					sum, n = sum+m, n+1
+				r := known[i*len(all)+j]
+				clash = clash || r.apart
+				if r.comparable {
+					sum, n = sum+float64(r.margin), n+1
 				}
 			}
 		}
