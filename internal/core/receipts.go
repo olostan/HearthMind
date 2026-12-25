@@ -208,6 +208,9 @@ func (c *Core) DeleteReceipt(ctx context.Context, actor, id string) error {
 		if err := exec(ctx, t, "UPDATE receipts SET state='erasing', items='[]', note_id=NULL WHERE id=?", id); err != nil {
 			return err
 		}
+		if err := purgeChat(ctx, t); err != nil {
+			return err
+		}
 		return c.audit(ctx, t, actor, "receipt.delete", map[string]any{"receipt": id})
 	}); err != nil {
 		return err

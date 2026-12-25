@@ -445,7 +445,7 @@ func (s *Server) Handler() http.Handler {
 		}
 		out, err := c.Ask(ctx(r), ses.user.ID, sid, in.Question, in.Language)
 		if err == nil {
-			c.Remember(out)
+			err = c.Record(ctx(r), in.Question, out)
 		}
 		return out, err
 	})
@@ -562,7 +562,11 @@ func (s *Server) Handler() http.Handler {
 			return nil, err
 		}
 		cams, err := c.Cameras(ctx(r))
-		return map[string]any{"pause": pause, "cameras": cams, "cloud": map[string]bool{"enabled": false},
+		if err != nil {
+			return nil, err
+		}
+		cloud, err := c.CloudStatus(ctx(r))
+		return map[string]any{"pause": pause, "cameras": cams, "cloud": cloud,
 			"visitor_retention_hours": c.Cfg.VisitorHours}, err
 	})
 	a("PUT /api/v1/privacy/pause", func(w http.ResponseWriter, r *http.Request, ses session) (any, error) {
@@ -607,6 +611,27 @@ func (s *Server) Handler() http.Handler {
 			return nil, err
 		}
 		return in, c.SetPreferences(ctx(r), ses.user.ID, in)
+	})
+	a("PUT /api/v1/privacy/cloud", func(w http.ResponseWriter, r *http.Request, ses session) (any, error) {
+		var in struct {
+			Enabled bool `json:"enabled"`
+		}
+		if err := body(w, r, &in); err != nil {
+			return nil, err
+		}
+		return in, c.SetCloudRouting(ctx(r), ses.user.ID, in.Enabled)
+	})
+	a("GET /api/v1/privacy/cloud/dispatches", func(_ http.ResponseWriter, r *http.Request, _ session) (any, error) {
+		return list(c.CloudDispatches(ctx(r)))
+	})
+	h("GET /api/v1/chat/sessions", func(_ http.ResponseWriter, r *http.Request, ses session) (any, error) {
+		return list(c.ChatSessions(ctx(r), ses.user.ID))
+	})
+	h("GET /api/v1/chat/sessions/{id}", func(_ http.ResponseWriter, r *http.Request, ses session) (any, error) {
+		return list(c.ChatTurns(ctx(r), ses.user.ID, id(r)))
+	})
+	h("DELETE /api/v1/chat/sessions/{id}", func(_ http.ResponseWriter, r *http.Request, ses session) (any, error) {
+		return accepted, c.DeleteChat(ctx(r), ses.user.ID, id(r))
 	})
 	h("GET /api/v1/system", func(_ http.ResponseWriter, r *http.Request, _ session) (any, error) {
 		return c.System(ctx(r), s.Version)

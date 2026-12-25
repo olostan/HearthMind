@@ -382,6 +382,9 @@ func (c *Core) Housekeeping(ctx context.Context) error {
 		if err := exec(ctx, t, "DELETE FROM outbox_events WHERE at<?", c.now()-7*86_400_000); err != nil {
 			return err
 		}
+		if err := exec(ctx, t, "DELETE FROM cloud_dispatches WHERE at<?", c.now()-90*86_400_000); err != nil {
+			return err
+		}
 		return exec(ctx, t, "DELETE FROM chat_sessions WHERE created_at<?", c.now()-30*86_400_000)
 	}); err != nil {
 		return err

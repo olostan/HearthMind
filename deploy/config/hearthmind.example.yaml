@@ -16,6 +16,10 @@ spool_dir: /var/lib/hearthmind-spool
 # push:                         # wake-ups with no content to browser push services
 #   enabled: false
 #   contact: mailto:you@example.com
+# cloud:                        # question routing only; also needs the in-app switch
+#   url: https://api.example.com
+#   model: ""
+#   api_key_file: /etc/hearthmind/cloud.key
 # compute:
 #   coordinator: resource-leased
 #   url: http://127.0.0.1:17420

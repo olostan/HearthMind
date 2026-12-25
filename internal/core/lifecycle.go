@@ -256,6 +256,9 @@ func (c *Core) Erase(ctx context.Context, actor, id string) error {
 				return err
 			}
 		}
+		if err := purgeChat(ctx, t); err != nil {
+			return err
+		}
 		return c.audit(ctx, t, actor, "asset.erase", map[string]any{"asset": id})
 	})
 	if err != nil {

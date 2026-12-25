@@ -408,6 +408,9 @@ func (c *Core) forget(ctx context.Context, actor, entityID string) error {
 				return err
 			}
 		}
+		if err := purgeChat(ctx, t); err != nil {
+			return err
+		}
 		if err := c.emit(ctx, t, "asset.updated", entityID, ""); err != nil {
 			return err
 		}

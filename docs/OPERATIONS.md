@@ -66,6 +66,25 @@ Manual import copies files the `hearthmind` user can read:
 `tls_cert` and `tls_key`; it refuses non-loopback plain HTTP. Use it over the
 home LAN or VPN, never an open port forward.
 
+## Notifications
+
+Set `push.enabled` and `push.contact` in the configuration, restart, then each
+person turns notifications on in the app (this needs HTTPS). A push carries no
+content: the browser vendor's push service learns only that something happened
+and when.
+
+## Optional cloud question routing
+
+Off by default and not needed for any feature. It needs both the `cloud` block
+(HTTPS only) and an administrator switching it on under Privacy. Only the
+question text and fixed instructions are sent; the provider picks a tool and the
+core answers locally. Known person, pet, camera and location names are replaced
+by placeholders, and questions containing long digit runs, addresses or links
+stay local. This replacement is best effort: a name HearthMind does not know, or
+any other private detail typed into a question, is sent as written. Every
+dispatch is listed under Privacy. Do not enable it without the household's
+agreement.
+
 ## Backup and restore
 
 Scheduled backups are off until configured. They are always encrypted.

@@ -285,3 +285,41 @@ func (o *OCR) Read(ctx context.Context, contentType string, image []byte) ([]OCR
 	}
 	return reply.Lines, reply.Model, nil
 }
+
+// Cloud is an external chat provider. It is used only for question routing,
+// with text the privacy layer has already minimised; it has no access to media,
+// records or tools.
+type Cloud struct {
+	URL, Model, APIKey string
+	Client             *http.Client
+}
+
+// JSON sends one system and one user message and decodes a strict reply.
+func (cl *Cloud) JSON(ctx context.Context, system, user string, schema map[string]any, out any) error {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	var reply struct {
+		Choices []struct {
+			Message struct {
+				Content string `json:"content"`
+			} `json:"message"`
+		} `json:"choices"`
+	}
+	err := doJSON(ctx, cl.Client, http.MethodPost, strings.TrimRight(cl.URL, "/")+"/v1/chat/completions", cl.APIKey, map[string]any{
+		"model": cl.Model, "store": false,
+		"messages":        []map[string]any{{"role": "system", "content": system}, {"role": "user", "content": user}},
+		"response_format": map[string]any{"type": "json_schema", "json_schema": map[string]any{"name": "reply", "strict": true, "schema": schema}},
+	}, &reply)
+	if err != nil {
+		return err
+	}
+	if len(reply.Choices) != 1 {
+		return errors.New("cloud reply has no single choice")
+	}
+	d := json.NewDecoder(strings.NewReader(reply.Choices[0].Message.Content))
+	d.DisallowUnknownFields()
+	if err := d.Decode(out); err != nil {
+		return errors.New("cloud reply does not match the schema")
+	}
+	return nil
+}

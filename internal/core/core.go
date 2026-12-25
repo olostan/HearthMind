@@ -44,6 +44,7 @@ type Core struct {
 	Cfg      *config.Config
 	Files    *evidence.Store
 	Gateway  *models.Gateway
+	Cloud    *models.Cloud // nil unless configured
 	Embedder *models.Embedder
 	OCR      *models.OCR
 	Compute  compute.Coordinator
@@ -79,6 +80,13 @@ func New(cfg *config.Config, d *db.DB) (*Core, error) {
 		gw.APIKey = strings.TrimSpace(string(key))
 	}
 	c.Gateway = gw
+	if cl := cfg.Cloud; cl.URL != "" {
+		key, err := os.ReadFile(cl.APIKeyFile)
+		if err != nil {
+			return nil, fmt.Errorf("cloud.api_key_file: %w", err)
+		}
+		c.Cloud = &models.Cloud{URL: cl.URL, Model: cl.Model, APIKey: strings.TrimSpace(string(key))}
+	}
 	if cfg.Push.Enabled {
 		if err := os.MkdirAll(cfg.DataDir, 0o750); err != nil {
 			return nil, err

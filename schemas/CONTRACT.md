@@ -159,7 +159,7 @@ Lists are `{"items":[…],"next_cursor":null|"…"}`. Roles: `admin`, `adult`; (
 | `GET /notes`, `POST /notes` | `{kind:"note"\|"bought"\|"ran_out"\|"receipt",text,occurred_at?,items?:[{name,quantity_text?}]}` |
 | `POST /notes/{id}/revise` | `{text,items?}` → new revision |
 | `GET /supplies` | `{items:[{name,status:"likely_available"\|"likely_low"\|"unknown",basis:"user_said"\|"inferred"\|"unknown",since,note_ids:[…],explanation}]}` |
-| `GET /privacy` | `{pause:"none"\|"ingest"\|"analysis",cameras:[Camera],cloud:{enabled:false},visitor_retention_hours}` |
+| `GET /privacy` | `{pause:"none"\|"ingest"\|"analysis",cameras:[Camera],cloud:{configured,enabled,provider,model},visitor_retention_hours}` |
 | `PUT /privacy/pause` (A) | `{pause}` |
 | `GET /system` | `{version,jobs:[{processor,state,count,blocked_reason,oldest_age_s}],storage:{volumes:[{name,free_bytes,total_bytes,state}],assets,bytes},adapter:{last_scan_at,last_error},compute:{coordinator,status},models:[{role,status,model,detail}],alerts:[{code,severity,message,since}]}` |
 | `GET /jobs?state=`, `POST /jobs/{id}/retry` (A) | job rows |
@@ -179,7 +179,7 @@ Evidence    {asset_id,start_ms,end_ms,camera_name,time}
 Statement   {text,origin:"observed"|"inferred"|"user_said"|"unknown",confidence:null|number,evidence:[Evidence],note_ids:[…]}
 CoverageSummary {from,to,cameras:[name],clips_total,clips_processed,limitations:[str]}
 Belief      {entity_id,name,value,camera_name,location,observed_at,confidence,status:"current"|"stale"|"unknown",evidence:[Evidence]}
-Answer      {session_id,mode:"deterministic"|"llm_routed",intent,language,statements:[Statement],
+Answer      {session_id,mode:"deterministic"|"llm_routed"|"cloud_routed",intent,language,statements:[Statement],
              coverage:CoverageSummary|null,unsupported:null|str,
              proposal:null|{type,track_id,entity_id,description}}
 ```
@@ -195,6 +195,12 @@ Answer      {session_id,mode:"deterministic"|"llm_routed",intent,language,statem
 - `POST /receipts` raw JPEG/PNG body (≤ 10 MB) → `{id}`; `GET /receipts` → `{items:[{id,state:"pending"|"read"|"confirmed"|"failed",items:[{name,quantity_text,price,raw,low_confidence}],purchased_at,author,created_at,note_id}]}`
 - `GET /receipts/{id}/image`; `POST /receipts/{id}/confirm` `{items:[{name,quantity_text?}],purchased_at?}` → `{note_id}`; `DELETE /receipts/{id}` → 202.
 - SSE type `receipt.updated`. Insight kind `unused_supply`.
+
+### Conversations and the optional cloud router
+- `intent` is one of `last_seen|presence|events|count|supplies|routine|coverage|search|sounds|changes|explain|correction|unsupported`. The core writes every statement.
+- `GET /chat/sessions` → `{items:[{id,created_at,title}]}`; `GET /chat/sessions/{id}` → `{items:[{at,question,answer:Answer}]}`; `DELETE /chat/sessions/{id}` → 202. Own sessions only.
+- All history is dropped when anything is erased, forgotten or restricted.
+- `PUT /privacy/cloud` (A) `{enabled}` → CloudStatus (422 when no provider is configured); `GET /privacy/cloud/dispatches` (A) → `{items:[{at,model,sent}]}`.
 
 ### Additions
 - `GET /auth/me` and `POST /auth/login` also return `timezone` (household).

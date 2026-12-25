@@ -237,6 +237,9 @@ func (c *Core) UpdateCamera(ctx context.Context, actor, id string, patch CameraP
 				return err
 			}
 		}
+		if err := purgeChat(ctx, t); err != nil {
+			return err
+		}
 		return c.audit(ctx, t, actor, "policy.update", map[string]any{"camera": cam.ID, "version": cam.PolicyVersion, "policy": cam.Policy, "masks": len(cam.Masks)})
 	})
 	if err != nil {

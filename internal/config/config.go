@@ -74,6 +74,14 @@ type Push struct {
 	AllowedHosts []string `yaml:"allowed_hosts"`
 }
 
+// Cloud is an optional external provider used only to route questions. It also
+// has to be switched on by an administrator in the app.
+type Cloud struct {
+	URL        string `yaml:"url"`
+	Model      string `yaml:"model"`
+	APIKeyFile string `yaml:"api_key_file"`
+}
+
 // Backup is off until Dir and at least one age recipient are set. Put Dir on a
 // different disk from the data.
 type Backup struct {
@@ -118,6 +126,7 @@ type Config struct {
 	Compute      Compute              `yaml:"compute"`
 	Push         Push                 `yaml:"push"`
 	Backup       Backup               `yaml:"backup"`
+	Cloud        Cloud                `yaml:"cloud"`
 	// Path is the file this configuration came from.
 	Path          string   `yaml:"-"`
 	Identity      Identity `yaml:"identity"`
@@ -249,6 +258,11 @@ func (c *Config) Validate() error {
 	}
 	if c.Backup.Dir != "" && (!filepath.IsAbs(c.Backup.Dir) || len(c.Backup.Recipients) == 0) {
 		bad("backup: an absolute dir needs at least one age recipient; backups are always encrypted")
+	}
+	if cl := c.Cloud; cl.URL != "" {
+		if u, err := url.Parse(cl.URL); err != nil || u.Scheme != "https" || cl.Model == "" || cl.APIKeyFile == "" {
+			bad("cloud needs an https url, a model and api_key_file")
+		}
 	}
 	seen := map[string]bool{}
 	for _, v := range c.Volumes {
