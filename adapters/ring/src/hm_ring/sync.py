@@ -76,8 +76,13 @@ class Syncer:
     async def enumerate_camera(self, ref: str) -> tuple[str | None, str | None, str | None]:
         """Walk history newest-first. Returns (window_from, window_to, error)."""
         cam = self.ledger.camera(ref)
-        stop_at = None
-        if cam["backfill_complete"] and cam["newest_seen"]:
+        stop_at, cut_at_window = None, False
+        if not cam["backfill_complete"] and self.since():
+            # Don't list months of history that will not be downloaded. The backfill stays
+            # incomplete, so widening the window later walks further back.
+            stop_at = datetime.fromisoformat(self.since().replace("Z", "+00:00"))
+            cut_at_window = True
+        elif cam["backfill_complete"] and cam["newest_seen"]:
             newest = datetime.fromisoformat(cam["newest_seen"].replace("Z", "+00:00"))
             stop_at = newest - timedelta(hours=self.cfg.overlap_hours)
         window_to = rfc3339(datetime.fromtimestamp(self._clock(), UTC))
@@ -117,7 +122,7 @@ class Syncer:
         # The watermark only records enumeration; unresolved downloads stay in the ledger.
         self.ledger.set_camera(
             ref, last_complete_scan_at=now_rfc3339(), newest_seen=newest_seen,
-            oldest_seen=oldest_all, backfill_complete=1, last_error=None,
+            oldest_seen=oldest_all, backfill_complete=int(not cut_at_window), last_error=None,
         )
         window_from = rfc3339(stop_at) if stop_at else (oldest_all or window_to)
         return window_from, window_to, None

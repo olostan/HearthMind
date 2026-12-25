@@ -280,7 +280,6 @@ export const uk: Record<Key, string> = {
   'setup.identity': 'Розпізнавати людей і тварин: {camera}',
   'setup.downloads': 'Завантаження записів',
   'setup.counts': 'Завантажено: {done}. Очікують: {waiting}. Не вдалося: {failed}.',
-  'setup.older': 'Старіші записи, що лишаються в Ring і не завантажуються: {n}.',
   'setup.days': 'Завантажувати записи за',
   'setup.days.n': 'останні {n} дн.',
   'setup.days.all': 'усе, що ще є в Ring',

@@ -146,7 +146,7 @@ export interface ServerEvent { type: string; ref: string | null }
 export interface RingStatus {
   configured: boolean; authenticated: boolean; status: string; syncing: boolean; auto: boolean; disabled: boolean;
   blocked: string; last_cycle_at: string; allowed: string[]; events: Record<string, number>;
-  days: number; batch: number; waiting: number; older: number;
+  days: number; batch: number; waiting: number;
 }
 export interface RingCamera { ref: string; name: string; has_subscription: boolean; selected: boolean; identity: boolean }
 export interface Overview { clips: number; analysed: number; pending: number; failed: number; people: number; recognised: number; backup: boolean }

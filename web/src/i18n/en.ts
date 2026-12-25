@@ -278,7 +278,6 @@ export const en = {
   'setup.identity': 'Recognise people and pets on {camera}',
   'setup.downloads': 'Downloads',
   'setup.counts': 'Downloaded: {done}. Waiting: {waiting}. Failed: {failed}.',
-  'setup.older': 'Older recordings left at Ring and not downloaded: {n}.',
   'setup.days': 'Download recordings from',
   'setup.days.n': 'the last {n} day(s)',
   'setup.days.all': 'everything Ring still has',

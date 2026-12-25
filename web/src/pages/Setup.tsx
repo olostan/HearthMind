@@ -72,7 +72,6 @@ function Downloads({ ring }: { ring: RingStatus }) {
     <p role="status">{t('setup.counts', {
       done: count('ACKNOWLEDGED', 'READY'), waiting: ring.waiting, failed: count('FAILED', 'UNAVAILABLE'),
     })}</p>
-    {ring.older > 0 && <p className="muted">{t('setup.older', { n: ring.older })}</p>}
     <Field label={t('setup.days')}>
       <select value={ring.days} disabled={days.isPending} onChange={(e) => days.mutate(Number(e.target.value))}>
         {[...new Set([1, 3, 7, 30, 0, ring.days])].map((n) => <option key={n} value={n}>{n === 0 ? t('setup.days.all') : t('setup.days.n', { n })}</option>)}

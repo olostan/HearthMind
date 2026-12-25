@@ -74,21 +74,17 @@ class Control:
             raise web.HTTPUnauthorized()
         return await handler(request)
 
-    def _backlog(self) -> tuple[int, int]:
-        """(waiting inside the download window, older recordings left at Ring)."""
+    def _waiting(self) -> int:
+        """Recordings listed inside the download window and not yet fetched."""
         since = Syncer(self.cfg, None, self.ledger, None).since()
-        rows = [r for r in self.ledger.by_state("DISCOVERED", "DOWNLOADING")
-                if r["camera_ref"] in self.cfg.cameras]
-        inside = sum((r["start"] or since) >= since for r in rows)
-        return inside, len(rows) - inside
+        return sum(r["camera_ref"] in self.cfg.cameras and (r["start"] or since) >= since
+                   for r in self.ledger.by_state("DISCOVERED", "DOWNLOADING"))
 
     async def status(self, _):
-        waiting, older = self._backlog()
         return web.json_response({
             "days": self.cfg.download_days,
             "batch": self.cfg.max_downloads_per_cycle,
-            "waiting": waiting,
-            "older": older,
+            "waiting": self._waiting(),
             "authenticated": self.cfg.token_path.is_file()
             and self.ledger.meta("status") != "auth_required",
             "status": self.ledger.meta("status", "never_run"),

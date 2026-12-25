@@ -78,7 +78,6 @@ type ringStatus struct {
 	Days          int            `json:"days"`
 	Batch         int            `json:"batch"`
 	Waiting       int            `json:"waiting"`
-	Older         int            `json:"older"`
 }
 
 type ringCamera struct {

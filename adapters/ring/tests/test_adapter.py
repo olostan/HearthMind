@@ -128,10 +128,24 @@ def test_only_recent_recordings_newest_first_with_cameras_taking_turns(env):
     s._clock = lambda: (T0 + timedelta(hours=26)).timestamp()
     assert run(s) == "ok"
     assert fake.downloads == ["1004", "1004", "1003", "1003"]
-    assert ledger.counts() == {"READY": 4, "DISCOVERED": 6}  # the rest is remembered
+    assert ledger.counts() == {"READY": 4, "DISCOVERED": 4}  # listed back to the window only
     cfg.download_days = 0  # widening the window later picks up the older ones
     assert run(s) == "ok"
     assert fake.downloads[4:] == ["1002", "1002", "1001", "1001"]
+
+
+def test_listing_stops_at_the_window_and_resumes_when_widened(env):
+    cfg, fake, ledger, _, s = env
+    cfg.download_days = 1
+    s._clock = lambda: (T0 + timedelta(hours=27, minutes=30)).timestamp()
+    assert run(s) == "ok"
+    assert fake.downloads == ["1004"]
+    assert len(fake.history_calls) == 1  # one page reaches past the window
+    assert not ledger.camera("cam1")["backfill_complete"]
+    cfg.download_days = 0
+    assert run(s) == "ok"
+    assert sorted(fake.downloads) == ["1000", "1001", "1002", "1003", "1004"]
+    assert ledger.camera("cam1")["backfill_complete"]
 
 
 def test_receipts_acknowledge_and_rescan_is_idempotent(env):
