@@ -91,11 +91,13 @@ function Queue({ items, entities }: { items: ReviewItem[]; entities: Entity[] })
       const ids = shown.filter(selected).map((i) => i.track_id);
       return <section key={e.id} aria-label={t('review.looks', { name: e.name })}>
         <h2>{t('review.looks', { name: e.name })}</h2>
-        <button type="button" className="primary" disabled={send.isPending || ids.length === 0} onClick={() => name(ids, e.id)}>
-          {t('review.confirm', { n: ids.length, name: e.name })}
-        </button>
         {cards(shown)}
         {more(e.id, group)}
+        <div className="row bulk">
+          <button type="button" className="primary" disabled={send.isPending || ids.length === 0} onClick={() => name(ids, e.id)}>
+            {t('review.confirm', { n: ids.length, name: e.name })}
+          </button>
+        </div>
       </section>;
     })}
     {groups.map((g, n) => {
@@ -103,15 +105,15 @@ function Queue({ items, entities }: { items: ReviewItem[]; entities: Entity[] })
       const title = t('review.group', { n: n + 1, count: g.members.length });
       return <section key={g.key} aria-label={title}>
         <h2>{title}</h2>
-        {choices(shown.filter(selected), t('review.selected', { n: shown.filter(selected).length }))}
         {cards(shown)}
         {more(g.key, g.members)}
+        {choices(shown.filter(selected), t('review.selected', { n: shown.filter(selected).length }))}
       </section>;
     })}
     {singles.length > 0 && <section aria-label={t('review.singles')}>
       <h2>{t('review.singles')}</h2>
-      {chosenSingles.length > 0 && choices(chosenSingles, t('review.selected', { n: chosenSingles.length }))}
       {cards(singles)}
+      {chosenSingles.length > 0 && choices(chosenSingles, t('review.selected', { n: chosenSingles.length }))}
     </section>}
   </>;
 }
