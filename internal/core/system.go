@@ -44,21 +44,18 @@ type ModelStatus struct {
 // scanStale is how old the last successful history scan may be before alerting.
 const scanStale = 6 * time.Hour
 
-// System reports operational state without household content (I-25).
-func (c *Core) System(ctx context.Context, version string) (map[string]any, error) {
-	jobs := []JobSummary{}
-	if err := each(ctx, c.DB.Read, func(r *sql.Rows) error {
-		var j JobSummary
-		var oldest int64
-		if err := r.Scan(&j.Processor, &j.State, &j.Count, &j.BlockedReason, &oldest); err != nil {
-			return err
-		}
-		j.OldestAgeS = max(0, (c.now()-oldest)/1000)
-		jobs = append(jobs, j)
-		return nil
-	}, "SELECT processor,state,count(*),max(blocked_reason),min(created_at) FROM jobs GROUP BY processor,state ORDER BY 1,2"); err != nil {
-		return nil, err
-	}
+type health struct {
+	alerts        []Alert
+	volumes       []VolumeStatus
+	assets, bytes int64
+	lastScan      *string
+	adapterError  *string
+}
+
+// health evaluates operational conditions from local state only, so it is safe
+// to run often.
+func (c *Core) health(ctx context.Context) (health, error) {
+	var none health
 	alerts := []Alert{}
 	alert := func(code, severity, msg string, since int64) {
 		alerts = append(alerts, Alert{code, severity, msg, c.At(since)})
@@ -86,16 +83,16 @@ func (c *Core) System(ctx context.Context, version string) (map[string]any, erro
 	}
 	var assets, bytes int64
 	if err := c.DB.Read.QueryRowContext(ctx, "SELECT count(*),COALESCE(sum(size_bytes),0) FROM media_assets WHERE state='available'").Scan(&assets, &bytes); err != nil {
-		return nil, err
+		return none, err
 	}
 	var lastScan *string
 	raw, err := c.setting(ctx, c.DB.Read, "adapter.last_scan", "")
 	if err != nil {
-		return nil, err
+		return none, err
 	}
 	lastErr, err := c.setting(ctx, c.DB.Read, "adapter.last_error", "")
 	if err != nil {
-		return nil, err
+		return none, err
 	}
 	var adapterError *string
 	if lastErr != "" {
@@ -104,7 +101,7 @@ func (c *Core) System(ctx context.Context, version string) (map[string]any, erro
 	}
 	var ring int
 	if err := c.DB.Read.QueryRowContext(ctx, "SELECT count(*) FROM cameras WHERE source_provider<>'manual' AND p_capture=1").Scan(&ring); err != nil {
-		return nil, err
+		return none, err
 	}
 	if ms, err := strconv.ParseInt(raw, 10, 64); err == nil {
 		s := c.At(ms)
@@ -117,19 +114,41 @@ func (c *Core) System(ctx context.Context, version string) (map[string]any, erro
 	}
 	var failed int
 	if err := c.DB.Read.QueryRowContext(ctx, "SELECT count(*) FROM jobs WHERE state='PERMANENT_FAILURE'").Scan(&failed); err != nil {
-		return nil, err
+		return none, err
 	}
 	if failed > 0 {
 		alert("jobs_failed", "warning", fmt.Sprintf("%d processing job(s) failed permanently", failed), c.now())
 	}
 	pause, err := c.Pause(ctx)
 	if err != nil {
-		return nil, err
+		return none, err
 	}
 	if pause != "none" {
 		alert("paused", "info", "HearthMind "+pause+" is paused", c.now())
 	}
 
+	return health{alerts, volumes, assets, bytes, lastScan, adapterError}, nil
+}
+
+// System reports operational state without household content (I-25).
+func (c *Core) System(ctx context.Context, version string) (map[string]any, error) {
+	jobs := []JobSummary{}
+	if err := each(ctx, c.DB.Read, func(r *sql.Rows) error {
+		var j JobSummary
+		var oldest int64
+		if err := r.Scan(&j.Processor, &j.State, &j.Count, &j.BlockedReason, &oldest); err != nil {
+			return err
+		}
+		j.OldestAgeS = max(0, (c.now()-oldest)/1000)
+		jobs = append(jobs, j)
+		return nil
+	}, "SELECT processor,state,count(*),max(blocked_reason),min(created_at) FROM jobs GROUP BY processor,state ORDER BY 1,2"); err != nil {
+		return nil, err
+	}
+	h, err := c.health(ctx)
+	if err != nil {
+		return nil, err
+	}
 	modelList := []ModelStatus{}
 	for _, role := range []struct {
 		name, preset string
@@ -154,9 +173,9 @@ func (c *Core) System(ctx context.Context, version string) (map[string]any, erro
 	modelList = append(modelList, emb)
 
 	return map[string]any{
-		"version": version, "jobs": jobs, "alerts": alerts, "models": modelList,
-		"storage": map[string]any{"volumes": volumes, "assets": assets, "bytes": bytes},
-		"adapter": map[string]any{"last_scan_at": lastScan, "last_error": adapterError},
+		"version": version, "jobs": jobs, "alerts": h.alerts, "models": modelList,
+		"storage": map[string]any{"volumes": h.volumes, "assets": h.assets, "bytes": h.bytes},
+		"adapter": map[string]any{"last_scan_at": h.lastScan, "last_error": h.adapterError},
 		"compute": map[string]any{"coordinator": c.Compute.Name(), "status": computeStatus(c.Compute.Name())},
 	}, nil
 }

@@ -65,6 +65,15 @@ type Embedding struct {
 	MinSimilarity float64 `yaml:"min_similarity"`
 }
 
+// Push sends payload-free wake-up requests to browser push services. It is the
+// only outbound traffic of the core and is off unless enabled: the push service
+// learns when something happened, never what.
+type Push struct {
+	Enabled      bool     `yaml:"enabled"`
+	Contact      string   `yaml:"contact"`
+	AllowedHosts []string `yaml:"allowed_hosts"`
+}
+
 type Compute struct {
 	Coordinator string            `yaml:"coordinator"`
 	URL         string            `yaml:"url"`
@@ -96,6 +105,7 @@ type Config struct {
 	ModelServer   ModelServer          `yaml:"model_server"`
 	Embedding     Embedding            `yaml:"embedding"`
 	Compute       Compute              `yaml:"compute"`
+	Push          Push                 `yaml:"push"`
 	Identity      Identity             `yaml:"identity"`
 	EpisodeGap    Duration             `yaml:"episode_gap"`
 	PresenceStale Duration             `yaml:"presence_stale_after"`
@@ -167,6 +177,11 @@ func (c *Config) Defaults() {
 	dur(&c.PresenceStale, 4*time.Hour)
 	if c.Embedding.MinSimilarity == 0 {
 		c.Embedding.MinSimilarity = 0.65
+	}
+	def(&c.Push.Contact, "mailto:admin@localhost")
+	if len(c.Push.AllowedHosts) == 0 {
+		// A leading dot allows subdomains.
+		c.Push.AllowedHosts = []string{"fcm.googleapis.com", "updates.push.services.mozilla.com", "web.push.apple.com", ".notify.windows.com"}
 	}
 	def(&c.Compute.Coordinator, "none")
 	def(&c.Compute.Owner, "hearthmind")

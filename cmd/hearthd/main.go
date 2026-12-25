@@ -433,6 +433,7 @@ func serve(ctx context.Context, c *core.Core) error {
 	})
 	every(10*time.Minute, "cognition", c.Cognize)
 	every(time.Minute, "export", c.SyncExport)
+	every(time.Minute, "notify", c.Notify)
 	slog.Info("hearthd listening", "address", c.Cfg.Listen, "version", version)
 	return g.Wait()
 }

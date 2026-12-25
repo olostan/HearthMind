@@ -538,6 +538,40 @@ func (s *Server) Handler() http.Handler {
 		}
 		return in, c.SetPause(ctx(r), ses.user.ID, in.Pause)
 	})
+	h("GET /api/v1/push/key", func(_ http.ResponseWriter, _ *http.Request, _ session) (any, error) {
+		return map[string]any{"enabled": c.Push != nil, "public_key": c.PushKey()}, nil
+	})
+	h("POST /api/v1/push/subscriptions", func(w http.ResponseWriter, r *http.Request, ses session) (any, error) {
+		var in struct {
+			Endpoint string `json:"endpoint"`
+		}
+		if err := body(w, r, &in); err != nil {
+			return nil, err
+		}
+		return accepted, c.Subscribe(ctx(r), ses.user.ID, in.Endpoint)
+	})
+	h("DELETE /api/v1/push/subscriptions", func(w http.ResponseWriter, r *http.Request, ses session) (any, error) {
+		var in struct {
+			Endpoint string `json:"endpoint"`
+		}
+		if err := body(w, r, &in); err != nil {
+			return nil, err
+		}
+		return accepted, c.Unsubscribe(ctx(r), ses.user.ID, in.Endpoint)
+	})
+	h("GET /api/v1/notifications", func(_ http.ResponseWriter, r *http.Request, ses session) (any, error) {
+		return list(c.Notifications(ctx(r), ses.user.ID, s.lang(r)))
+	})
+	h("GET /api/v1/notifications/preferences", func(_ http.ResponseWriter, r *http.Request, ses session) (any, error) {
+		return c.Preferences(ctx(r), ses.user.ID)
+	})
+	h("PUT /api/v1/notifications/preferences", func(w http.ResponseWriter, r *http.Request, ses session) (any, error) {
+		var in core.Preferences
+		if err := body(w, r, &in); err != nil {
+			return nil, err
+		}
+		return in, c.SetPreferences(ctx(r), ses.user.ID, in)
+	})
 	h("GET /api/v1/system", func(_ http.ResponseWriter, r *http.Request, _ session) (any, error) {
 		return c.System(ctx(r), s.Version)
 	})

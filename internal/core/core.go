@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -22,6 +23,7 @@ import (
 	"github.com/olostan/HearthMind/internal/db"
 	"github.com/olostan/HearthMind/internal/evidence"
 	"github.com/olostan/HearthMind/internal/models"
+	"github.com/olostan/HearthMind/internal/push"
 )
 
 // Error kinds mapped to HTTP statuses by the API.
@@ -44,6 +46,7 @@ type Core struct {
 	Gateway  *models.Gateway
 	Embedder *models.Embedder
 	Compute  compute.Coordinator
+	Push     *push.Sender // nil unless enabled
 	Log      *slog.Logger
 	Now      func() time.Time
 	Loc      *time.Location
@@ -75,6 +78,14 @@ func New(cfg *config.Config, d *db.DB) (*Core, error) {
 		gw.APIKey = strings.TrimSpace(string(key))
 	}
 	c.Gateway = gw
+	if cfg.Push.Enabled {
+		if err := os.MkdirAll(cfg.DataDir, 0o750); err != nil {
+			return nil, err
+		}
+		if c.Push, err = push.New(filepath.Join(cfg.DataDir, "vapid.key"), cfg.Push.Contact, cfg.Push.AllowedHosts); err != nil {
+			return nil, err
+		}
+	}
 	if cfg.Embedding.URL != "" {
 		c.Embedder = &models.Embedder{URL: cfg.Embedding.URL, Model: cfg.Embedding.Model}
 	}
@@ -170,6 +181,8 @@ func randomToken() string {
 	_, _ = rand.Read(b[:])
 	return hex.EncodeToString(b[:])
 }
+
+func unjs(s string, v any) error { return json.Unmarshal([]byte(s), v) }
 
 func js(v any) string {
 	b, err := json.Marshal(v)
