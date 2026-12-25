@@ -50,7 +50,7 @@ var soundWords = map[string]struct {
 	"knock":       {"knocking", "стукіт", []string{"knock", "стук", "стукав", "стукал"}},
 	"glass_break": {"breaking glass", "звук розбитого скла", []string{"glass", "скло", "скла"}},
 	"alarm":       {"alarm", "сигнал тривоги", []string{"alarm", "siren", "тривог", "сирен"}},
-	"baby_cry":    {"crying baby", "плач дитини", []string{"crying", "cried", "плач", "плакал"}},
+	"baby_cry":    {"crying baby", "плач дитини", []string{"cry", "cried", "плач", "плакал"}},
 	"vehicle":     {"vehicle sound", "звук транспорту", []string{"engine", "двигун", "мотор"}},
 	"door":        {"door sound", "звук дверей", []string{"door slam", "грюкн"}},
 	"footsteps":   {"footsteps", "кроки", []string{"footstep", "кроки", "крок"}},

@@ -164,7 +164,7 @@ func routeByRules(q string, hasEntity bool) string {
 		return "coverage"
 	case hasStem(q, "how many times", "how often", "how many", "скільки"):
 		return "count"
-	case hasStem(q, "what happened", "what was", "who came", "did anyone", "що було", "що відбулос", "що сталос", "хто приходив", "чи приходив", "чи був", "чи була", "did ", "came", "arrive", "приїж", "приход"):
+	case hasStem(q, "what happened", "what was", "who came", "did anyone", "was there", "were there", "що було", "що відбулос", "що сталос", "хто приходив", "чи приходив", "чи був", "чи була", "did ", "came", "arrive", "приїж", "приход"):
 		return "events"
 	}
 	if hasEntity {
@@ -402,6 +402,19 @@ func (c *Core) Ask(ctx context.Context, userID, sessionID, question, lang string
 				continue
 			}
 			if b.ObservedAt == nil {
+				var untimed int
+				if err := c.DB.Read.QueryRowContext(ctx, `SELECT count(*) FROM identity_hypotheses h JOIN tracks t ON t.id=h.track_id
+					JOIN processor_runs r ON r.id=t.run_id AND r.status='current' JOIN media_assets a ON a.id=t.asset_id
+					JOIN cameras k ON k.id=a.camera_id AND k.p_identity=1
+					WHERE h.entity_id=? AND h.status='current' AND h.certainty IN ('confirmed','likely') AND a.start_at IS NULL AND a.state<>'erased'`,
+					entity.ID).Scan(&untimed); err != nil {
+					return out, err
+				}
+				if untimed > 0 {
+					unknown("%s is identified only in recordings whose time is unknown, so I cannot say when.",
+						"%s є лише в записах із невідомим часом, тож я не можу сказати коли.", entity.Name)
+					continue
+				}
 				unknown("No available processed recording identifies %s.", "Жоден доступний опрацьований запис не визначає %s.", entity.Name)
 				continue
 			}
