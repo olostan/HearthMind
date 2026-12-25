@@ -299,7 +299,9 @@ CREATE TABLE episode_revisions (
     created_at INTEGER NOT NULL,
     UNIQUE (episode_id, revision)
 ) STRICT;
-CREATE INDEX episode_current ON episode_revisions(start_at) WHERE status = 'current';
+-- Overlap lookups filter on end_at >= window start, so end_at leads: with
+-- start_at first they would scan all history.
+CREATE INDEX episode_current ON episode_revisions(end_at, start_at) WHERE status = 'current';
 CREATE TABLE episode_assets (
     revision_id TEXT NOT NULL REFERENCES episode_revisions(id) ON DELETE CASCADE,
     asset_id TEXT NOT NULL REFERENCES media_assets(id),
