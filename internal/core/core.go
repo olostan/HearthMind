@@ -60,7 +60,7 @@ type Core struct {
 	storyHeld sync.Map  // day -> time.Time of a failed automatic story
 
 	trainMu sync.Mutex
-	trained *classifier // of the appearance samples; rebuilt when they change
+	trained map[string]*classifier // by model revision; rebuilt when samples change
 }
 
 // New wires the core from configuration. The database must be migrated.

@@ -727,6 +727,12 @@ func (c *Core) forget(ctx context.Context, actor, entityID string) error {
 func (c *Core) classifierFor(samples []sample, rev string) *classifier {
 	c.trainMu.Lock()
 	defer c.trainMu.Unlock()
-	c.trained = trainClassifier(samples, rev, c.trained)
-	return c.trained
+	// One per revision: while clips are being identified again, vectors of the
+	// old and the new model take turns.
+	m := trainClassifier(samples, rev, c.trained[rev])
+	if c.trained == nil {
+		c.trained = map[string]*classifier{}
+	}
+	c.trained[rev] = m
+	return m
 }
