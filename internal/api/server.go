@@ -505,12 +505,17 @@ func (s *Server) Handler() http.Handler {
 		return list(c.Processors(ctx(r)))
 	})
 	h("GET /api/v1/review", func(_ http.ResponseWriter, r *http.Request, _ session) (any, error) {
-		items, err := c.ReviewQueue(ctx(r))
+		// Those named automatically are asked for only when somebody looks.
+		items, err := c.ReviewQueue(ctx(r), r.URL.Query().Get("named") == "auto")
+		if err != nil {
+			return nil, err
+		}
+		automatic, err := c.NamedUnasked(ctx(r))
 		if err != nil {
 			return nil, err
 		}
 		recognising, err := c.Recognising(ctx(r))
-		return map[string]any{"items": items, "next_cursor": nil, "recognising": recognising}, err
+		return map[string]any{"items": items, "next_cursor": nil, "recognising": recognising, "automatic": automatic}, err
 	})
 	h("GET /api/v1/review/doubts", func(_ http.ResponseWriter, r *http.Request, _ session) (any, error) {
 		return list(c.Doubts(ctx(r)))

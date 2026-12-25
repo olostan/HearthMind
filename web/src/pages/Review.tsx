@@ -122,7 +122,7 @@ function Item({ visit, entities, answer, kept, keep, ticked, tick, confirm }: {
   </li>;
 }
 
-function Queue({ items, entities }: { items: ReviewItem[]; entities: Entity[] }) {
+function Queue({ items, entities, automaticCount }: { items: ReviewItem[]; entities: Entity[]; automaticCount: number }) {
   const { t } = useI18n();
   // Cards with a suggestion or a lookalike start ticked for the buttons under
   // their section; these hold the exceptions, and the pictures left out.
@@ -146,13 +146,15 @@ function Queue({ items, entities }: { items: ReviewItem[]; entities: Entity[] })
     send.mutateAsync({ ids, ...a }).catch(() => {}).finally(() => setSaving((s) => new Set([...s].filter((id) => !ids.includes(id)))));
   };
   const all = items.filter((i) => !saving.has(i.track_id));
-  const unnamed = all.filter((i) => !i.auto);
-  const automatic = all.filter((i) => i.auto);
+  // Those already named are many and rarely wanted: fetched when opened.
+  const [showAuto, setShowAuto] = useState(false);
+  const autoQuery = useQuery({ queryKey: ['review', 'auto'], queryFn: () => api<List<ReviewItem>>('/review?named=auto'), enabled: showAuto });
+  const automatic = (autoQuery.data?.items ?? []).filter((i) => !saving.has(i.track_id));
   const suggestion = (i: ReviewItem) => entities.find((e) => e.id === i.candidates[0]?.entity_id && fits(i, e));
   // Weak suggestions are not preselected: one tap must not confirm a guess.
   const sure = (i: ReviewItem) => Boolean(suggestion(i)) && (i.candidates[0]!.certainty === 'likely' || i.candidates[0]!.confidence >= 0.7);
   const visitsOf = (list: ReviewItem[]) => [...new Set(list.map((i) => i.visit || i.track_id))].map((k) => list.filter((i) => (i.visit || i.track_id) === k));
-  const visits: Visit[] = visitsOf(unnamed);
+  const visits: Visit[] = visitsOf(all);
   const nameOf = (v: Visit) => v.map(suggestion).find(Boolean);
   const unsuggested = visits.filter((v) => !nameOf(v));
   const groupOf = (v: Visit) => v.find((i) => i.group)?.group;
@@ -215,11 +217,13 @@ function Queue({ items, entities }: { items: ReviewItem[]; entities: Entity[] })
       {cards(singles)}
       {chosenSingles.length > 0 && choices(chosenSingles, t('review.selected', { n: chosenSingles.length }))}
     </section>}
-    {automatic.length > 0 && <details>
-      <summary>{t('review.auto', { n: automatic.length })}</summary>
+    {automaticCount > 0 && <details onToggle={(e) => setShowAuto(e.currentTarget.open)}>
+      <summary>{t('review.auto', { n: automaticCount })}</summary>
       <p className="muted">{t('review.autoNote')}</p>
-      {cards(visible('auto', visitsOf(automatic)))}
-      {more('auto', visitsOf(automatic))}
+      {showAuto && <Loaded q={autoQuery}>{() => <>
+        {cards(visible('auto', visitsOf(automatic)))}
+        {more('auto', visitsOf(automatic))}
+      </>}</Loaded>}
     </details>}
   </>;
 }
@@ -249,7 +253,7 @@ function Doubts({ entities }: { entities: Entity[] }) {
 
 export function Review() {
   const { t } = useI18n();
-  const q = useQuery({ queryKey: ['review'], queryFn: () => api<List<ReviewItem> & { recognising?: number }>('/review'),
+  const q = useQuery({ queryKey: ['review'], queryFn: () => api<List<ReviewItem> & { recognising?: number; automatic?: number }>('/review'),
     refetchInterval: (query) => (query.state.data?.recognising ? 30_000 : false) });
   const entities = useQuery({ queryKey: ['entities'], queryFn: () => api<List<Entity>>('/entities') });
   return <Page title={t('nav.review')}>
@@ -257,7 +261,10 @@ export function Review() {
     {!!q.data?.recognising && <p className="notice">{t('review.recognising', { n: q.data.recognising })}</p>}
     <Loaded q={entities}>{(people) => <>
       {people.items.length === 0 && <p className="notice">{t('review.addFirst')} <Link to="/people">{t('nav.people')}</Link></p>}
-      <Loaded q={q}>{(l) => l.items.length === 0 ? <p>{t('review.empty')}</p> : <Queue items={l.items} entities={people.items} />}</Loaded>
+      <Loaded q={q}>{(l) => <>
+        {l.items.length === 0 && <p>{t('review.empty')}</p>}
+        <Queue items={l.items} entities={people.items} automaticCount={l.automatic ?? 0} />
+      </>}</Loaded>
       {people.items.length > 0 && <Doubts entities={people.items} />}
     </>}</Loaded>
   </Page>;

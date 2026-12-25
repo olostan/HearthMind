@@ -10,7 +10,6 @@ import (
 	"image"
 	"image/jpeg"
 	"slices"
-	"sort"
 )
 
 type JobRow struct {
@@ -62,37 +61,45 @@ func (c *Core) Recognising(ctx context.Context) (int, error) {
 	return n, err
 }
 
-// reviewLimit bounds each half of the review queue.
+// reviewLimit bounds each list of the review queue.
 const reviewLimit = 300
 
-// ReviewQueue lists recent people and pets nobody has confirmed.
-func (c *Core) ReviewQueue(ctx context.Context) ([]ReviewItem, error) {
-	out := []ReviewItem{}
-	// Sightings still needing a name and those already named automatically each get
-	// their own limit, so a long backlog of the first never hides the second.
-	var err error
-	for _, part := range []struct{ named, limit int }{{0, reviewLimit}, {1, reviewLimit}} {
-		err = each(ctx, c.DB.Read, func(r *sql.Rows) error {
-			var v ReviewItem
-			var start sql.NullInt64
-			if err := r.Scan(&v.TrackID, &v.AssetID, &v.Category, &start, &v.CameraName); err != nil {
-				return err
-			}
-			v.Start = c.atPtr(start)
-			out = append(out, v)
-			return nil
-		}, `SELECT t.id,a.id,COALESCE(t.corrected_category,t.category),a.start_at,c.name FROM tracks t
+// reviewable selects sightings nobody has confirmed, split by whether a name is
+// already in use for them; the parameter says which half.
+const reviewable = `FROM tracks t
 		JOIN processor_runs r ON r.id=t.run_id AND r.status='current' JOIN media_assets a ON a.id=t.asset_id
 		JOIN cameras c ON c.id=a.camera_id AND c.p_identity=1 AND c.p_analysis=1
 		WHERE a.state='available' AND COALESCE(t.corrected_category,t.category) IN ('person','cat','dog')
 		AND NOT EXISTS(SELECT 1 FROM identity_hypotheses h WHERE h.track_id=t.id AND h.status='current' AND h.method='correction')
 		-- Until recognition has looked there is neither a suggestion nor a group.
 		AND NOT EXISTS(SELECT 1 FROM jobs j WHERE j.asset_id=a.id AND j.processor='identify' AND j.state IN ('PENDING','RUNNING'))
-		AND EXISTS(SELECT 1 FROM identity_hypotheses h WHERE h.track_id=t.id AND h.status='current' AND h.certainty='likely')=?
-		ORDER BY a.start_at DESC,t.start_ms LIMIT ?`, part.named, part.limit)
-		if err != nil {
-			return nil, err
+		AND EXISTS(SELECT 1 FROM identity_hypotheses h WHERE h.track_id=t.id AND h.status='current' AND h.certainty='likely')=?`
+
+// NamedUnasked counts the sightings that carry a name nobody has confirmed.
+func (c *Core) NamedUnasked(ctx context.Context) (int, error) {
+	var n int
+	err := c.DB.Read.QueryRowContext(ctx, "SELECT count(*) "+reviewable, true).Scan(&n)
+	return n, err
+}
+
+// ReviewQueue lists recent people and pets nobody has confirmed: those still
+// needing a name or, with named, those already named automatically. Each has its
+// own limit, so a long backlog of one never hides the other.
+func (c *Core) ReviewQueue(ctx context.Context, named bool) ([]ReviewItem, error) {
+	out := []ReviewItem{}
+	err := each(ctx, c.DB.Read, func(r *sql.Rows) error {
+		var v ReviewItem
+		var start sql.NullInt64
+		if err := r.Scan(&v.TrackID, &v.AssetID, &v.Category, &start, &v.CameraName); err != nil {
+			return err
 		}
+		v.Start, v.Auto = c.atPtr(start), named
+		out = append(out, v)
+		return nil
+	}, "SELECT t.id,a.id,COALESCE(t.corrected_category,t.category),a.start_at,c.name "+reviewable+`
+		ORDER BY a.start_at DESC,t.start_ms LIMIT ?`, named, reviewLimit)
+	if err != nil {
+		return nil, err
 	}
 	for i := range out {
 		if out[i].Candidates, err = c.identities(ctx, c.DB.Read, out[i].TrackID); err != nil {
@@ -107,19 +114,8 @@ func (c *Core) ReviewQueue(ctx context.Context) ([]ReviewItem, error) {
 	// Nobody can say who is in a sighting they cannot see, and a blind "confirm"
 	// would teach recognition from it.
 	out = slices.DeleteFunc(out, func(v ReviewItem) bool { return v.Picture == nil })
-	// What still needs a name comes first, and is grouped by itself.
-	for i := range out {
-		out[i].Auto = len(out[i].Candidates) > 0 && out[i].Candidates[0].Certainty == "likely"
-	}
-	sort.SliceStable(out, func(i, j int) bool { return !out[i].Auto && out[j].Auto })
-	split := len(out)
-	if i := slices.IndexFunc(out, func(v ReviewItem) bool { return v.Auto }); i >= 0 {
-		split = i
-	}
-	for _, part := range [][]ReviewItem{out[:split], out[split:]} {
-		if err := c.group(ctx, part); err != nil {
-			return nil, err
-		}
+	if err := c.group(ctx, out); err != nil {
+		return nil, err
 	}
 	return out, nil
 }

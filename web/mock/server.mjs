@@ -160,7 +160,7 @@ function api(req, res, url, body) {
       sample_list: db.samples[e.id] ?? [], stated_locations: db.locations[e.id] ?? [], restrictions: db.restrictions[e.id] ?? { no_identify: false, no_routines: false } })
       : fail(404, 'not_found', 'forgotten or unknown');
   }
-  if (p === '/review') return list(db.review);
+  if (p === '/review') return list(url.searchParams.get('named') === 'auto' ? [] : db.review);
   if (p === '/review/doubts') return list([]);
   if (/^\/tracks\/\w+\/picture$/.test(p)) { res.writeHead(200, { 'Content-Type': 'image/svg+xml' }); return res.end('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="640" height="360" fill="#765"/></svg>'); }
   if (p === '/corrections/batch') { db.corrections.push(body); db.review = body.category && body.category !== 'object' ? db.review.map((r) => (body.track_ids.includes(r.track_id) ? { ...r, category: body.category, candidates: [] } : r)) : db.review.filter((r) => !body.track_ids.includes(r.track_id)); return send(200, {}); }
