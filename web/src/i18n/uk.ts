@@ -26,7 +26,7 @@ export const uk: Record<Key, string> = {
   'analysis.none': 'Не аналізувалося', 'analysis.pending': 'Очікує аналізу', 'analysis.partial': 'Проаналізовано частково', 'analysis.done': 'Проаналізовано', 'analysis.disabled': 'Аналіз вимкнено',
   'clip.title': 'Запис', 'clip.pinned': 'Закріплено', 'clip.noMedia': 'Відео недоступне (стан: {state}).', 'clip.mediaError': 'Відео не вдалося відтворити. Можливо, воно недоступне або формат не підтримується.',
   'clip.description': 'Опис', 'clip.descriptionInferred': 'Припущення моделі {model}. Це не спостережений факт.', 'clip.noDescription': 'Опису немає.',
-  'clip.tracks': 'Виявлені треки', 'clip.noTracks': 'Треків немає: або нічого не виявлено, або аналіз ще не запускався.', 'clip.transcript': 'Транскрипт (автоматичний, може містити помилки)', 'clip.noTranscript': 'Транскрипту немає.',
+  'clip.showNames': 'Показувати імена на відео', 'clip.tracks': 'Виявлені треки', 'clip.noTracks': 'Треків немає: або нічого не виявлено, або аналіз ще не запускався.', 'clip.transcript': 'Транскрипт (автоматичний, може містити помилки)', 'clip.noTranscript': 'Транскрипту немає.',
   'clip.provenance': 'Чому? Історія обробки', 'clip.noProvenance': 'Обробка ще не запускалася.', 'clip.episode': 'Частина епізоду', 'clip.timeBasis': 'Джерело часу: {basis}',
   'clip.showBoxes': 'Показати на відео', 'clip.hideBoxes': 'Сховати', 'clip.seek': 'Відтворити з {time}', 'clip.actions': 'Дії із записом',
   'clip.pin': 'Закріпити', 'clip.unpin': 'Відкріпити', 'clip.evict': 'Видалити відео', 'clip.erase': 'Стерти', 'clip.reprocess': 'Обробити знову',

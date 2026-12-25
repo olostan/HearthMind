@@ -112,6 +112,14 @@ test('a sighting with nobody in it is dismissed in one tap', async ({ page }) =>
   await expect(page.getByText('Nothing needs review.')).toBeVisible();
 });
 
+test('the video shows who is where, and can be told not to', async ({ page }) => {
+  await login(page, '/clips/a2');
+  await page.locator('video').evaluate((v: HTMLVideoElement) => { Object.defineProperty(v, 'currentTime', { value: 2, writable: true }); v.dispatchEvent(new Event('timeupdate')); });
+  await expect(page.locator('.overlay text')).toHaveText('Rex?');
+  await page.getByRole('checkbox', { name: 'Show names on the video' }).uncheck();
+  await expect(page.locator('.overlay text')).toHaveCount(0);
+});
+
 test('review can leave a subject unknown', async ({ page }) => {
   await login(page, '/review');
   await page.getByRole('button', { name: 'Leave unknown' }).click();

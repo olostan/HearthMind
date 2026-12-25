@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { api } from '../api/client';
-import type { Box, Clip, ClipDetail, CoverageSummary, Evidence, IdentityRef, Statement } from '../api/types';
+import type { Box, Clip, ClipDetail, CoverageSummary, Evidence, IdentityRef, Statement, Track } from '../api/types';
 import { useI18n, type Key } from '../i18n';
 import { boxAt, offset, percent } from '../lib/format';
 import { Loaded, Modal } from './ui';
@@ -50,11 +50,42 @@ export function ClipRow({ clip, to, onSelect, current }: { clip: Clip; to?: stri
 
 export interface Seek { ms: number; n: number }
 
-export function Player({ clip, seek, boxes }: { clip: Clip; seek: Seek; boxes?: Box[] | null }) {
+const NAMES_KEY = 'hm.boxes';
+
+/** Outlines and names over the video, in the video's own pixels. */
+function Overlay({ tracks, chosen, now, size, names }: { tracks: Track[]; chosen?: Box[] | null; now: number; size: { w: number; h: number }; names: boolean }) {
+  const category = useCategory();
+  const marks = names ? tracks.filter((tr) => ['person', 'cat', 'dog'].includes(tr.category)).flatMap((tr) => {
+    const box = boxAt(tr.boxes, now);
+    const who = tr.identities[0];
+    const label = !who?.name || who.certainty === 'unknown' ? category(tr.category) : who.certainty === 'possible' ? `${who.name}?` : who.name;
+    return box ? [{ id: tr.id, box, label }] : [];
+  }) : [];
+  const picked = chosen ? boxAt(chosen, now) : null;
+  if (!marks.length && !picked) return null;
+  const text = size.h * 0.045;
+  return <svg className="overlay" viewBox={`0 0 ${size.w} ${size.h}`} aria-hidden="true">
+    {marks.map((m) => {
+      const x = m.box.x * size.w, y = m.box.y * size.h;
+      // Above the box, or inside it at the top edge of the picture.
+      const base = y > text * 1.3 ? y - text * 0.35 : y + text;
+      return <g key={m.id}>
+        <rect className="subject" x={x} y={y} width={m.box.w * size.w} height={m.box.h * size.h} />
+        <text x={x + text * 0.2} y={base} fontSize={text}>{m.label}</text>
+      </g>;
+    })}
+    {picked && <rect x={picked.x * size.w} y={picked.y * size.h} width={picked.w * size.w} height={picked.h * size.h} />}
+  </svg>;
+}
+
+export function Player({ clip, seek, boxes }: { clip: Clip & { tracks?: Track[] }; seek: Seek; boxes?: Box[] | null }) {
   const { t } = useI18n();
   const ref = useRef<HTMLVideoElement>(null);
   const [failed, setFailed] = useState(false);
   const [now, setNow] = useState(0);
+  const [size, setSize] = useState({ w: 16, h: 9 });
+  const [playing, setPlaying] = useState(false);
+  const [names, setNames] = useState(() => localStorage.getItem(NAMES_KEY) !== 'off');
   useEffect(() => {
     const v = ref.current;
     if (!v) return;
@@ -64,16 +95,26 @@ export function Player({ clip, seek, boxes }: { clip: Clip; seek: Seek; boxes?: 
     return () => v.removeEventListener('loadedmetadata', apply);
   }, [seek, clip.media_url]);
   useEffect(() => setFailed(false), [clip.media_url]);
+  // "timeupdate" fires a few times a second, too coarse for boxes that move.
+  useEffect(() => {
+    if (!playing) return;
+    let frame = requestAnimationFrame(function step() {
+      if (ref.current) setNow(ref.current.currentTime * 1000);
+      frame = requestAnimationFrame(step);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [playing]);
   if (!clip.media_url) return <p className="notice">{t('clip.noMedia', { state: clip.state })}</p>;
-  const box = boxes ? boxAt(boxes, now) : null;
   return <div>
     <div className="player">
       <video ref={ref} src={clip.media_url} poster={clip.thumbnail_url ?? undefined} controls playsInline preload="metadata"
-        onError={() => setFailed(true)} onTimeUpdate={(e) => setNow(e.currentTarget.currentTime * 1000)} />
-      {box && <svg className="overlay" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
-        <rect x={box.x} y={box.y} width={box.w} height={box.h} />
-      </svg>}
+        onError={() => setFailed(true)} onTimeUpdate={(e) => setNow(e.currentTarget.currentTime * 1000)}
+        onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)}
+        onLoadedMetadata={(e) => { const v = e.currentTarget; if (v.videoWidth) setSize({ w: v.videoWidth, h: v.videoHeight }); }} />
+      <Overlay tracks={clip.tracks ?? []} chosen={boxes} now={now} size={size} names={names} />
     </div>
+    {!!clip.tracks?.length && <label className="check"><input type="checkbox" checked={names}
+      onChange={() => { localStorage.setItem(NAMES_KEY, names ? 'off' : 'on'); setNames(!names); }} /><span>{t('clip.showNames')}</span></label>}
     {failed && <p role="alert" className="notice warn">{t('clip.mediaError')}</p>}
   </div>;
 }

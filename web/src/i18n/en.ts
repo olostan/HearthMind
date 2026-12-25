@@ -25,6 +25,7 @@ export const en = {
   'analysis.none': 'Not analyzed', 'analysis.pending': 'Analysis pending', 'analysis.partial': 'Partly analyzed', 'analysis.done': 'Analyzed', 'analysis.disabled': 'Analysis disabled',
   'clip.title': 'Clip', 'clip.pinned': 'Pinned', 'clip.noMedia': 'The video is not available (state: {state}).', 'clip.mediaError': 'The video could not be played. It may be unavailable or in an unsupported format.',
   'clip.description': 'Description', 'clip.descriptionInferred': 'Inferred by model {model}. Not an observed fact.', 'clip.noDescription': 'No description is available.',
+  'clip.showNames': 'Show names on the video',
   'clip.tracks': 'Detected tracks', 'clip.noTracks': 'No tracks. This can mean nothing was detected or analysis has not run.', 'clip.transcript': 'Transcript (automatic, may be wrong)', 'clip.noTranscript': 'No transcript.',
   'clip.provenance': 'Why? Processing history', 'clip.noProvenance': 'No processing has run yet.', 'clip.episode': 'Part of an episode', 'clip.timeBasis': 'Time source: {basis}',
   'clip.showBoxes': 'Show on video', 'clip.hideBoxes': 'Hide', 'clip.seek': 'Play from {time}', 'clip.actions': 'Evidence actions',

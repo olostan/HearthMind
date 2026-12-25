@@ -82,6 +82,8 @@ button.clip-row[aria-current] { background: var(--note-bg); }
 .player video { width: 100%; height: auto; max-height: 70vh; background: #000; aspect-ratio: 16/9; border-radius: .5rem; }
 .overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .overlay rect { fill: none; stroke: #ffd400; stroke-width: 3; vector-effect: non-scaling-stroke; }
+.overlay rect.subject { stroke-width: 2; }
+.overlay text { fill: #ffd400; font-weight: 600; paint-order: stroke; stroke: #000; stroke-width: .25em; line-height: 1; }
 
 .filters { display: flex; flex-wrap: wrap; gap: .5rem; align-items: flex-end; margin-bottom: 1rem; }
 .filters .row button { margin-bottom: .5rem; }
