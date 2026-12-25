@@ -120,7 +120,8 @@ def test_identify_skips_when_no_kinds_allowed(video, tmp_path):
 
 
 def test_transcribe_without_audio_needs_no_model(video, tmp_path):
-    assert transcribe.run(video, {}, tmp_path) == {"language": None, "segments": []}
+    assert transcribe.run(video, {}, tmp_path) == {
+        "language": None, "segments": [], "sounds": []}
 
 
 def test_language_choice():

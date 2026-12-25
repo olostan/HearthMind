@@ -27,13 +27,19 @@ def onnx_session(path: Path):
 
     options = ort.SessionOptions()
     options.intra_op_num_threads = threads()
+    options.log_severity_level = 3  # errors only: exported graphs carry unused initializers
     providers = ["CPUExecutionProvider"]
     if os.environ.get("HM_DEVICE") == "cuda":
         # Never fall back silently: the caller holds a GPU lease for this.
         if "CUDAExecutionProvider" not in ort.get_available_providers():
             raise ResourceError("CUDA execution provider is not installed")
+        ort.preload_dlls()  # CUDA libraries installed as Python wheels
         providers = ["CUDAExecutionProvider"]
-    return ort.InferenceSession(str(path), options, providers=providers)
+    session = ort.InferenceSession(str(path), options, providers=providers)
+    # ONNX Runtime quietly uses the CPU if CUDA cannot start (missing library, no memory).
+    if providers[0] == "CUDAExecutionProvider" and session.get_providers()[0] != providers[0]:
+        raise ResourceError("CUDA execution provider could not start")
+    return session
 
 
 def apply_masks(image: np.ndarray, masks: list) -> np.ndarray:

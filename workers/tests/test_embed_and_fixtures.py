@@ -70,7 +70,8 @@ def test_lock_is_fully_pinned():
 def test_processor_results_match_shared_fixtures(video, tmp_path):
     assert set(probe.run(video, {}, tmp_path)) == set(fixture("result_probe.json"))
     result = perceive.run(video, {}, tmp_path, detect=lambda image: [])
-    assert set(result) == set(fixture("result_perceive.json"))
+    # schemas/fixtures still shows perceive@1; version 2 adds exactly these two keys.
+    assert set(result) == set(fixture("result_perceive.json")) | {"segments", "interactions"}
     assert FIXTURES.is_dir()
 
 

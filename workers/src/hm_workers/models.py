@@ -16,13 +16,18 @@ import httpx
 
 USER_AGENT = "hearthmind-models/0.1"
 
+# Output-contract version of each processor (schemas/CONTRACT.md section 3).
+PROCESSOR_VERSIONS = {"probe": "1", "perceive": "2", "identify": "1", "transcribe": "2"}
+
 # Which pinned models implement each processor (order is part of model_rev).
 PROCESSOR_MODELS = {
     "probe": (),
     "perceive": ("detector",),
     "identify": ("face-yunet", "face-sface", "appearance-dinov2-s"),
-    "transcribe": ("speech",),
+    "transcribe": ("speech", "diar-segmentation", "diar-embedding", "audio-ced-tiny"),
 }
+# The OCR endpoint of hm-embed-server; not a job processor.
+OCR_MODELS = ("ocr-det", "ocr-rec-eslav")
 DEFAULTS = {
     "detector": "detector-rfdetr-nano",
     "speech": "speech-whisper-small",
@@ -61,6 +66,10 @@ def rev_of(name: str) -> str:
 
 def model_rev(processor: str) -> str:
     return "+".join(rev_of(selected(m)) for m in PROCESSOR_MODELS[processor])
+
+
+def ocr_rev() -> str:
+    return "+".join(rev_of(m) for m in OCR_MODELS)
 
 
 def verify(name: str, root: Path | None = None) -> list[str]:
@@ -131,11 +140,13 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "revs":
         for processor in PROCESSOR_MODELS:
-            print(f"{processor}\t{model_rev(processor)}")
+            print(f"{processor}\t{model_rev(processor)}\t{PROCESSOR_VERSIONS[processor]}")
         print(f"embed\t{rev_of(selected('embed'))}")
+        print(f"ocr\t{ocr_rev()}")
         return 0
     names = args.names or sorted(
-        {selected(m) for ms in PROCESSOR_MODELS.values() for m in ms} | {selected("embed")}
+        {selected(m) for ms in PROCESSOR_MODELS.values() for m in ms}
+        | {selected("embed"), *OCR_MODELS}
     )
     unknown = [n for n in names if n not in lock]
     if unknown:

@@ -1,9 +1,8 @@
-# CPU benchmarks (2026-12-24)
+# Benchmarks (2026-12-24)
 
 Host: Intel i9-10920X (24 threads), ONNX Runtime 1.32 CPU provider, 8 inference threads,
 Python 3.14. The host was **shared** with other work (load average up to about 12), so
-timings are indicative, not capacity guarantees. **No GPU measurement was made** (GPUs
-were leased by another project); the `cuda` path is untested.
+timings are indicative, not capacity guarantees. GPU figures are in [GPU](#gpu-one-nvidia-card).
 
 Reproduce: `uv run python bench/bench.py perceive|identify|speech|embed <data_dir>`
 (one stage per process; RSS is that process's peak). Sample data is not committed:
@@ -71,7 +70,85 @@ needs no query/passage prefix, so the plain OpenAI request shape is enough; e5-s
 the small-host fallback (send `input_type: "passage"` for documents). Switching models
 requires re-embedding: vectors from different models are not comparable.
 
+## GPU (one NVIDIA card)
+
+`HM_DEVICE=cuda`, onnxruntime-gpu 1.32 (CUDA 13 wheels), CTranslate2 4.9.5 (CUDA 12),
+under a resource-leased lease with the card otherwise empty. One run each, one stage per
+process. "CPU" is the figure elsewhere in this file.
+
+| Stage | CPU | GPU | peak host RSS on GPU |
+|---|---|---|---|
+| perceive, 20 s clip | 6.5 s (3.1x real time) | 2.1 s (9.5x) | 1.4 GB |
+| speech small, en / uk | 3.4x / 3.8x | 13.8x / 17.7x | 2.3 GB |
+| BGE-M3, documents/s; query | 37; 38 ms | 176; 7 ms | 1.3 GB |
+| OCR, median per receipt | 0.21 s | 0.09 s | 1.8 GB |
+| DINOv2 per crop (faces stay on CPU) | 49 ms | 62 ms (no gain) | 1.3 GB |
+| speaker turns, 139 s audio | 3.2 s | 3.0 s | 1.6 GB |
+| sound tags, 489 s audio | 2.6 s | 2.1 s | 1.2 GB |
+
+Accuracy matched the CPU except: speech WER 13.5 % / 24.1 % (`int8_float16`, against
+12.8 % / 22.6 % on CPU), OCR `uk_degraded` character accuracy 0.04 points lower, and sound hits 22
+against 24 of 55. GPU memory use per stage was **not** measured.
+
+## Speaker turns
+
+`python bench/audio_bench.py turns <data_dir>`; pyannote segmentation-3.0 and WeSpeaker
+ResNet34-LM on the FLEURS utterances.
+
+| Case | Result |
+|---|---|
+| 12 clips, a male then a female utterance | two voices separated in 10; the other 2 merged |
+| 16 single utterances | one voice in 16 |
+
+Not measured: same-gender voices, overlap, children, distance, background noise. Home audio
+will be clearly worse.
+
+## Sounds
+
+`python bench/audio_bench.py sounds <dir>`; CED-tiny on five CC0 clips per label from
+FSD50K's evaluation split (whole-clip labels, so "hit" means the label was reported
+anywhere in the clip). Thresholds were **not** tuned on these clips.
+
+| Label | hits of 5 | Label | hits of 5 |
+|---|---|---|---|
+| knock | 4 | door | 3 |
+| water | 4 | baby_cry | 2 |
+| cat_meow | 3 | dog_bark | 2 |
+| vehicle | 3 | doorbell, footsteps, glass_break | 1 each |
+| | | alarm | 0 |
+
+24 of 55 on CPU: **recall is weak**, and absence of a label says nothing. Unexpected labels
+appeared 15 times (9 of them `vehicle`), once on the 5 speech-only clips. Several FSD
+"Alarm" clips are horns, which the tagger reported as vehicle. Do not build alerts on
+these labels without an evaluation on the household's own audio.
+
+## OCR (synthetic receipts)
+
+`python bench/ocr_bench.py <font.ttf>...`; PP-OCRv5 mobile detector and `eslav` recogniser,
+10 receipts per cell, rendered with Lato. Real thermal paper photographed by phone is much
+harder; treat this as an upper bound.
+
+| Set | character accuracy | exact lines |
+|---|---|---|
+| Ukrainian clean | 99.5 % | 91.7 % |
+| Ukrainian degraded | 96.2 % | 52.5 % |
+| English clean | 100 % | 100 % |
+| English degraded | 99.95 % | 99.2 % |
+
+"Degraded" is tilt up to 3 degrees, blur, noise, low contrast and JPEG 55. Ukrainian errors
+seen on clean renders: capital `І` read as `И`, `Й` as `И`. Median 0.21 s per receipt, peak
+RSS 442 MB.
+
 ## Pinned models and licences
+
+| Added model | Use | Licence |
+|---|---|---|
+| mispeech/ced-tiny | sounds | Apache-2.0 |
+| onnx-community/pyannote-segmentation-3.0 | speaker segmentation | MIT |
+| onnx-community/wespeaker-voxceleb-resnet34-LM | speaker vectors | **CC-BY-4.0, attribution required** (WeSpeaker; trained on VoxCeleb) |
+| PaddlePaddle/PP-OCRv5_mobile_det_onnx | OCR detection | Apache-2.0 |
+| PaddlePaddle/eslav_PP-OCRv5_mobile_rec_onnx | OCR recognition (uk, ru, be, en) | Apache-2.0 |
+
 
 `models.lock.json` pins repository, commit, file sizes and SHA-256. Upstream repository
 licence statements were used (D-FINE's ONNX export repo has no licence tag; the
@@ -84,6 +161,6 @@ wheels bundle FFmpeg with x264 (GPL) — review before redistributing built envi
 
 - COCO has no parcel class, so `package` is never emitted by these detectors.
 - faster-whisper 1.2.1's audio decoder fails with PyAV 19; we decode audio ourselves.
-- ONNX Runtime CPU only; `onnxruntime-gpu` is not in the lock and CUDA is unvalidated.
+- `onnxruntime-gpu` is an optional extra that overlaps the CPU wheel (README, "GPU").
 - Each GPU burst reloads models; CPU mode keeps one child with loaded models.
 - A lease that is lost or a daemon restart is not GPU fencing (ADR-0009).

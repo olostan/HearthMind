@@ -1,4 +1,6 @@
-"""OpenAI-compatible /v1/embeddings on loopback only. Request text is never logged."""
+"""Loopback inference service: OpenAI-compatible /v1/embeddings and /v1/ocr.
+
+Request text, images and recognised text are never logged."""
 
 from __future__ import annotations
 
@@ -13,9 +15,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import numpy as np
 
 from . import models
-from .processors.common import onnx_session
+from .processors.common import BadInput, onnx_session
 
 MAX_BODY = 2 * 1024 * 1024
+MAX_IMAGE = 20 * 1024 * 1024
+IMAGE_TYPES = ("image/jpeg", "image/png")
 MAX_INPUTS = 64
 MAX_TOKENS = 1024
 
@@ -66,11 +70,32 @@ class Embedder:
         return np.concatenate(vectors)
 
 
-def make_server(embed, model_id: str, host: str, port: int) -> ThreadingHTTPServer:
+class LazyOCR:
+    """Loads the OCR models on first use, so embeddings work without them installed."""
+
+    def __init__(self):
+        self._engine = None
+        self._lock = threading.Lock()
+
+    def __call__(self, data: bytes) -> dict:
+        with self._lock:
+            if self._engine is None:
+                from .ocr import OCR
+
+                self._engine = OCR()
+        return self._engine(data)
+
+
+def make_server(embed, model_id: str, host: str, port: int, ocr=None) -> ThreadingHTTPServer:
     if host != "localhost" and not ipaddress.ip_address(host).is_loopback:
         raise ValueError("the embedding service binds to loopback only")
 
+    # Bound memory: only this many images are held at once.
+    image_slots = threading.BoundedSemaphore(2)
+
     class Handler(BaseHTTPRequestHandler):
+        timeout = 60  # a stalled client must not hold a thread or an image slot
+
         def log_message(self, *args):
             pass
 
@@ -91,9 +116,36 @@ def make_server(embed, model_id: str, host: str, port: int) -> ThreadingHTTPServ
                 return self._send(200, {"model": model_id})
             self._send(404, {"error": {"message": "not found"}})
 
+        def _ocr(self):
+            kind = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            if kind not in IMAGE_TYPES:
+                return self._send(415, {"error": {"message": "image/jpeg or image/png"}})
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                length = 0
+            if not 0 < length <= MAX_IMAGE:
+                return self._send(413, {"error": {"message": "body size"}})
+            if not image_slots.acquire(timeout=60):
+                return self._send(503, {"error": {"message": "busy"}})
+            try:
+                result = ocr(self.rfile.read(length))
+            except BadInput:
+                return self._send(400, {"error": {"message": "invalid image"}})
+            except FileNotFoundError:
+                return self._send(503, {"error": {"message": "OCR models are not installed"}})
+            except Exception:
+                logging.getLogger("hm_embed").error("OCR failed")
+                return self._send(500, {"error": {"message": "inference failed"}})
+            finally:
+                image_slots.release()
+            self._send(200, result)
+
         def do_POST(self):
             if not self._local():
                 return self._send(403, {"error": {"message": "forbidden"}})
+            if self.path == "/v1/ocr" and ocr is not None:
+                return self._ocr()
             if self.path != "/v1/embeddings":
                 return self._send(404, {"error": {"message": "not found"}})
             try:
@@ -129,7 +181,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
     embedder = Embedder()
-    server = make_server(embedder, embedder.model_id, args.host, args.port)
+    server = make_server(embedder, embedder.model_id, args.host, args.port, ocr=LazyOCR())
     logging.getLogger("hm_embed").info("serving %s", embedder.model_id)
     server.serve_forever()
     return 0

@@ -184,6 +184,102 @@
     }
    },
    "size": 487351893
+  },
+  "audio-ced-tiny": {
+   "repo": "mispeech/ced-tiny",
+   "revision": "ace276d29dd0bb3f3517b0fa8cf300738c409019",
+   "license": "Apache-2.0",
+   "files": {
+    "model.onnx": {
+     "sha256": "3890f227660be71886ff48633d11a731993e0206db8a486781412c28a0873435",
+     "size": 6681767
+    },
+    "config.json": {
+     "sha256": "3a060c57c28b8138cf66bbab2c0dcab79f07c871b600f52a06f2652bf3cad2bd",
+     "size": 25058
+    },
+    "preprocessor_config.json": {
+     "sha256": "668fbf4f00f9e3915de04fc07a621434ef1746b933662840623a9701291ca55a",
+     "size": 384
+    },
+    "README.md": {
+     "sha256": "a9775d7177ed3c12a1b836aa8d544c485dd37c694f49f4fdb2f5c85255fef7f6",
+     "size": 3402
+    }
+   },
+   "size": 6710611
+  },
+  "diar-segmentation": {
+   "repo": "onnx-community/pyannote-segmentation-3.0",
+   "revision": "733a93b6473d019a773298e08cefa686894b1854",
+   "license": "MIT (upstream pyannote/segmentation-3.0)",
+   "files": {
+    "onnx/model.onnx": {
+     "sha256": "057ee564753071c0b09b5b611648b50ac188d50846bff5f01e9f7bbf1591ea25",
+     "size": 5986908
+    },
+    "config.json": {
+     "sha256": "5a4c6bb4f49f1b47c9bd398aac78b8cd4a9f30a0ff91b5c2dc68d05e13e160cf",
+     "size": 408
+    },
+    "preprocessor_config.json": {
+     "sha256": "dfc7d35a3895f8997eb94521e28b1921c03480a34fa9bcbb6bef1f1934f81480",
+     "size": 158
+    }
+   },
+   "size": 5987474
+  },
+  "diar-embedding": {
+   "repo": "onnx-community/wespeaker-voxceleb-resnet34-LM",
+   "revision": "6a61a1833ff2583aabeba044f5c8221f00b67ceb",
+   "license": "CC-BY-4.0 (WeSpeaker; attribution required)",
+   "files": {
+    "onnx/model.onnx": {
+     "sha256": "3955447b0499dc9e0a4541a895df08b03c69098eba4e56c02b5603e9f7f4fcbb",
+     "size": 26535549
+    },
+    "config.json": {
+     "sha256": "4a65a1544d2085d7819632f130583d83f6815f49ef6c8ba6c8eb460bd4085041",
+     "size": 38
+    },
+    "preprocessor_config.json": {
+     "sha256": "a81bbded0530b1bf5c3d395d2c5c7c266686e348be5989171290ace960f24ec2",
+     "size": 371
+    }
+   },
+   "size": 26535958
+  },
+  "ocr-det": {
+   "repo": "PaddlePaddle/PP-OCRv5_mobile_det_onnx",
+   "revision": "e6f4fa85f00e168c862bc462aebca69eef9b3d3d",
+   "license": "Apache-2.0",
+   "files": {
+    "inference.onnx": {
+     "sha256": "a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d",
+     "size": 4826518
+    },
+    "inference.yml": {
+     "sha256": "98069072e1b6b37d727fd9d9f11725faa46d6ea0de012f2ed26caea011c37699",
+     "size": 903
+    }
+   },
+   "size": 4827421
+  },
+  "ocr-rec-eslav": {
+   "repo": "PaddlePaddle/eslav_PP-OCRv5_mobile_rec_onnx",
+   "revision": "9a32171fc5718746875e1a261818884517975013",
+   "license": "Apache-2.0",
+   "files": {
+    "inference.onnx": {
+     "sha256": "b3018ef2b09a0250b6e0c8e871c927098363e5fd4df890cc68e8358eb0aaf1bd",
+     "size": 7887627
+    },
+    "inference.yml": {
+     "sha256": "025039bac23eb4a308efcefa4d58eab3af440767815c6ba6938468bf6353ee5a",
+     "size": 4538
+    }
+   },
+   "size": 7892165
   }
  }
 }

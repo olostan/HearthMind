@@ -60,7 +60,8 @@ def advertised(processors) -> list[dict]:
         if any(models.verify(m) for m in needed):
             log.warning("processor %s disabled: model missing or corrupt", name)
             continue
-        out.append({"name": name, "version": "1", "model_rev": models.model_rev(name)})
+        out.append({"name": name, "version": models.PROCESSOR_VERSIONS[name],
+                    "model_rev": models.model_rev(name)})
     return out
 
 

@@ -1,4 +1,5 @@
-"""transcribe@1 (English and Ukrainian). The core creates this job only when audio is allowed."""
+"""transcribe@2: English/Ukrainian speech with per-clip speaker turns, and non-speech
+sounds. The core creates this job only when audio is allowed."""
 
 from __future__ import annotations
 
@@ -10,12 +11,30 @@ import av
 import numpy as np
 
 from .. import models
+from . import sounds
 from .common import BadInput, open_video, threads
+from .speakers import Diarizer, split_by_speaker
 
 LANGUAGES = ("en", "uk")
 SAMPLE_RATE = 16000
 
 _model = None
+_diarizer = None
+_tagger = None
+
+
+def diarizer() -> Diarizer:
+    global _diarizer
+    if _diarizer is None:
+        _diarizer = Diarizer()
+    return _diarizer
+
+
+def tagger() -> sounds.Tagger:
+    global _tagger
+    if _tagger is None:
+        _tagger = sounds.Tagger()
+    return _tagger
 
 
 def whisper():
@@ -54,28 +73,45 @@ def decode_audio(media: Path) -> np.ndarray:
     return np.concatenate(chunks).astype(np.float32) / 32768
 
 
-def run(media: Path, params: dict, out: Path) -> dict:
-    with open_video(media) as container:
-        if not container.streams.audio:
-            return {"language": None, "segments": []}
-    audio = decode_audio(media)
-    if len(audio) < SAMPLE_RATE // 10:
-        return {"language": None, "segments": []}
+def speech(audio: np.ndarray, language: str | None) -> tuple[str | None, list]:
+    """(language, whisper segments that are not obvious hallucinations)."""
     model = whisper()
-    language = params.get("language")
     if language is None:
         _, _, ranked = model.detect_language(audio, vad_filter=True)
         language = choose_language(dict(ranked))
     segments, info = model.transcribe(
         audio, language=language, vad_filter=True, condition_on_previous_text=False,
-        beam_size=5)
-    found = []
-    for s in segments:
-        # Typical hallucination on non-speech: high no-speech probability with low likelihood.
-        if not s.text.strip() or (s.no_speech_prob > 0.6 and s.avg_logprob < -0.7):
-            continue
-        found.append({"start_ms": int(s.start * 1000), "end_ms": int(s.end * 1000),
-                      "text": s.text.strip(),
-                      "confidence": round(min(1.0, math.exp(s.avg_logprob)), 3)})
+        beam_size=5, word_timestamps=True)
+    # Typical hallucination on non-speech: high no-speech probability with low likelihood.
+    kept = [s for s in segments
+            if s.text.strip() and not (s.no_speech_prob > 0.6 and s.avg_logprob < -0.7)]
     spoken = language or (info.language if info.language in LANGUAGES else None)
-    return {"language": spoken if found else None, "segments": found}
+    return spoken if kept else None, kept
+
+
+def attribute(segments: list, turns: list) -> list[dict]:
+    """Contract segments, split where the speaker changes."""
+    out, names = [], {None: None}
+    for s in segments:
+        words = [(w.start, w.end, w.word) for w in s.words or []] or [(s.start, s.end, s.text)]
+        for start, end, text, speaker in split_by_speaker(words, turns):
+            # Number the voices that have text: an unheard first voice leaves no gap.
+            speaker = names.setdefault(speaker, f"S{len(names)}")
+            out.append({"start_ms": int(start * 1000), "end_ms": int(end * 1000), "text": text,
+                        "confidence": round(min(1.0, math.exp(s.avg_logprob)), 3),
+                        "speaker": speaker})
+    return out
+
+
+def run(media: Path, params: dict, out: Path) -> dict:
+    empty = {"language": None, "segments": [], "sounds": []}
+    with open_video(media) as container:
+        if not container.streams.audio:
+            return empty
+    audio = decode_audio(media)
+    if len(audio) < SAMPLE_RATE // 10:
+        return empty
+    language, segments = speech(audio, params.get("language"))
+    turns = diarizer()(audio) if segments else []
+    return {"language": language, "segments": attribute(segments, turns),
+            "sounds": sounds.detect(audio, tagger())}
