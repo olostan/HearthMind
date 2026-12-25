@@ -60,29 +60,37 @@ func (c *Core) Recognising(ctx context.Context) (int, error) {
 	return n, err
 }
 
+// reviewLimit bounds each half of the review queue.
+const reviewLimit = 300
+
 // ReviewQueue lists recent people and pets nobody has confirmed.
 func (c *Core) ReviewQueue(ctx context.Context) ([]ReviewItem, error) {
 	out := []ReviewItem{}
-	err := each(ctx, c.DB.Read, func(r *sql.Rows) error {
-		var v ReviewItem
-		var start sql.NullInt64
-		if err := r.Scan(&v.TrackID, &v.AssetID, &v.Category, &start, &v.CameraName); err != nil {
-			return err
-		}
-		v.Start = c.atPtr(start)
-		out = append(out, v)
-		return nil
-	}, `SELECT t.id,a.id,COALESCE(t.corrected_category,t.category),a.start_at,c.name FROM tracks t
+	// Sightings still needing a name and those already named automatically each get
+	// their own limit, so a long backlog of the first never hides the second.
+	var err error
+	for _, part := range []struct{ named, limit int }{{0, reviewLimit}, {1, reviewLimit}} {
+		err = each(ctx, c.DB.Read, func(r *sql.Rows) error {
+			var v ReviewItem
+			var start sql.NullInt64
+			if err := r.Scan(&v.TrackID, &v.AssetID, &v.Category, &start, &v.CameraName); err != nil {
+				return err
+			}
+			v.Start = c.atPtr(start)
+			out = append(out, v)
+			return nil
+		}, `SELECT t.id,a.id,COALESCE(t.corrected_category,t.category),a.start_at,c.name FROM tracks t
 		JOIN processor_runs r ON r.id=t.run_id AND r.status='current' JOIN media_assets a ON a.id=t.asset_id
 		JOIN cameras c ON c.id=a.camera_id AND c.p_identity=1 AND c.p_analysis=1
 		WHERE a.state='available' AND COALESCE(t.corrected_category,t.category) IN ('person','cat','dog')
 		AND NOT EXISTS(SELECT 1 FROM identity_hypotheses h WHERE h.track_id=t.id AND h.status='current' AND h.method='correction')
 		-- Until recognition has looked there is neither a suggestion nor a group.
 		AND NOT EXISTS(SELECT 1 FROM jobs j WHERE j.asset_id=a.id AND j.processor='identify' AND j.state IN ('PENDING','RUNNING'))
-		ORDER BY EXISTS(SELECT 1 FROM identity_hypotheses h WHERE h.track_id=t.id AND h.status='current' AND h.certainty='likely'),
-		a.start_at DESC,t.start_ms LIMIT 300`)
-	if err != nil {
-		return nil, err
+		AND EXISTS(SELECT 1 FROM identity_hypotheses h WHERE h.track_id=t.id AND h.status='current' AND h.certainty='likely')=?
+		ORDER BY a.start_at DESC,t.start_ms LIMIT ?`, part.named, part.limit)
+		if err != nil {
+			return nil, err
+		}
 	}
 	for i := range out {
 		if out[i].Candidates, err = c.identities(ctx, c.DB.Read, out[i].TrackID); err != nil {
