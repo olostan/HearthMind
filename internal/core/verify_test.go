@@ -30,3 +30,11 @@ func TestVerifyActionsDropsUnsupportedClaims(t *testing.T) {
 		t.Fatalf("%+v", res.Actions)
 	}
 }
+
+func TestEveryNamedCategoryCanBeAsked(t *testing.T) {
+	for q, want := range map[string]string{"did a bicycle come?": "bicycle", "чи був велосипед": "bicycle", "any motorbike?": "motorcycle"} {
+		if got := categoryIn(q); got != want {
+			t.Errorf("%q = %q, want %q", q, got, want)
+		}
+	}
+}

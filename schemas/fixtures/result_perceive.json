@@ -2,4 +2,6 @@
  "tracks":[{"key":"t1","category":"person","label":"person","start_ms":0,"end_ms":4200,"confidence":0.91,
    "boxes":[{"t_ms":0,"x":0.1,"y":0.2,"w":0.2,"h":0.5,"score":0.9}]}],
  "keyframes":[{"name":"kf_001200.jpg","t_ms":1200,"reason":"track_start"}],
- "artifacts":[{"name":"kf_001200.jpg","kind":"keyframe","t_ms":1200}]}
+ "artifacts":[{"name":"kf_001200.jpg","kind":"keyframe","t_ms":1200}],
+ "segments":[{"start_ms":800,"end_ms":2400,"reason":"track_change","score":0.7}],
+ "interactions":[]}

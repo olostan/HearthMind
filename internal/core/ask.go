@@ -80,6 +80,7 @@ var categoryStems = map[string][]string{
 	"dog":    {"dog", "dogs", "пес", "пса", "пси", "собак"},
 	"car":    {"car", "cars", "машин", "авто"},
 	"truck":  {"truck", "вантажів"}, "bird": {"bird", "птах", "пташ"},
+	"bicycle": {"bicycle", "bike", "велосипед"}, "motorcycle": {"motorcycle", "motorbike", "мотоцикл"},
 	"package": {"package", "parcel", "delivery", "посилк", "пакунок", "доставк"},
 }
 

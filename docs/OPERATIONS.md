@@ -20,6 +20,10 @@ After a model change, update `processors.*.model_rev` in
 `/etc/hearthmind/hearthmind.yaml` (`hm-models revs` prints the values). Jobs are
 only given to a worker that loaded the configured revision.
 
+GPU inference is optional and needs a second install step the script does not
+perform; see `workers/README.md`. Model licences and attributions are in
+`THIRD_PARTY_NOTICES.md`.
+
 ## Layout
 
 | Path | Owner | Holds |

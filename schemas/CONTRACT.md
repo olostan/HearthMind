@@ -121,7 +121,7 @@ OpenAI-compatible `POST /v1/embeddings {"input":["…"],"model":"…"}` →
 `{"model":"exact id","width":1000,"height":2000,"lines":[{"text":"МОЛОКО 2,5% 42.90","confidence":0.93,"box":[0.1,0.2,0.6,0.03]}]}`
 with lines in reading order and `box` as normalized `[x,y,w,h]`. Ukrainian and English.
 
-`hm-models revs` prints `name<TAB>model_rev<TAB>processor_version` per processor, then `embed`, then `ocr`.
+`hm-models revs` prints `name<TAB>model_rev<TAB>processor_version` per processor, then `embed`, then `ocr` (those two rows have two columns; `probe` has an empty `model_rev`).
 
 ## 5. Public API (`/api/v1`)
 
