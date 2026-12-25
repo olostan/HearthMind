@@ -145,9 +145,10 @@ progress { width: 100%; max-width: 40rem; }
 .crop { display: block; width: 100%; height: 220px; object-fit: contain; }
 .row.names { margin-top: .5rem; }
 .strip { display: flex; flex-wrap: wrap; gap: .25rem; }
-.strip button { width: 3.5rem; padding: 0; border: 2px solid var(--accent); border-radius: .35rem; background: none; overflow: hidden; }
+.grid.people > li:only-child { grid-column: 1 / -1; }
+.strip button { width: 4.25rem; padding: 0; border: 2px solid var(--accent); border-radius: .35rem; background: none; overflow: hidden; }
 .strip button[aria-pressed="false"] { border-color: var(--border); opacity: .35; }
-.strip .crop { height: 4.5rem; }
+.strip .crop { height: 5.5rem; }
 /* Holding must enlarge, not select text or open the browser's image menu. */
 .strip button { -webkit-touch-callout: none; user-select: none; }
 .strip img { pointer-events: none; }

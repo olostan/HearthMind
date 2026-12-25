@@ -77,7 +77,7 @@ const area = (i: ReviewItem) => (i.candidates.length ? 1 : 0) + (i.picture ? i.p
 
 function Item({ visit, entities, answer, busy, kept, keep, ticked, tick, confirm }: {
   visit: Visit; entities: Entity[]; answer: Answer; busy: boolean;
-  kept: (i: ReviewItem) => boolean; keep: (i: ReviewItem) => void; ticked: boolean; tick: () => void; confirm?: ReactNode;
+  kept: (i: ReviewItem) => boolean; keep: (i: ReviewItem) => void; ticked: boolean; tick?: () => void; confirm?: ReactNode;
 }) {
   const { t, dateTime } = useI18n();
   const category = useCategory();
@@ -94,7 +94,8 @@ function Item({ visit, entities, answer, busy, kept, keep, ticked, tick, confirm
       <Picture item={item} />
     </button>
     {watch && <EvidenceSheet ev={{ asset_id: watch.asset_id, start_ms: 0, end_ms: 0, camera_name: watch.camera_name, time: watch.start }} onClose={() => setWatch(null)} />}
-    <label className="check"><input type="checkbox" checked={ticked} onChange={tick} /><span>{label}</span></label>
+    {tick ? <label className="check"><input type="checkbox" checked={ticked} onChange={tick} /><span>{label}</span></label>
+      : <p>{label}</p>}
     {visit.length > 1 && <>
       <p className="muted">{t('review.visit', { n: chosen.length, total: visit.length })}</p>
       <div className="strip">
@@ -128,8 +129,12 @@ function Queue({ items: all, entities }: { items: ReviewItem[]; entities: Entity
   const [out, setOut] = useState<ReadonlySet<string>>(new Set());
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const send = useAction(async (v: { ids: string[]; category?: string; entity?: string | null }) => {
-    if (v.category) await api('/corrections/batch', { method: 'POST', body: { track_ids: v.ids, category: v.category } });
-    if (v.entity !== undefined) await api('/corrections/batch', { method: 'POST', body: { track_ids: v.ids, entity_id: v.entity } });
+    // The server takes at most 200 at a time.
+    for (let at = 0; at < v.ids.length; at += 200) {
+      const track_ids = v.ids.slice(at, at + 200);
+      if (v.category) await api('/corrections/batch', { method: 'POST', body: { track_ids, category: v.category } });
+      if (v.entity !== undefined) await api('/corrections/batch', { method: 'POST', body: { track_ids, entity_id: v.entity } });
+    }
   }, AFFECTED);
   const answer: Answer = (ids, a) => send.mutate({ ids, ...a });
   const items = all.filter((i) => !i.auto);
@@ -168,20 +173,20 @@ function Queue({ items: all, entities }: { items: ReviewItem[]; entities: Entity
     {entities.map((e) => {
       const group = visits.filter((v) => nameOf(v)?.id === e.id);
       if (group.length === 0) return null;
-      const shown = visible(e.id, group);
-      const ids = chosenOf(shown).map((i) => i.track_id);
-      const bar = <div className="row bulk">
-        <button type="button" className="primary" disabled={send.isPending || ids.length === 0} onClick={() => answer(ids, { entity: e.id })}>
-          {t('review.confirm', { n: ids.length, name: e.name })}
-        </button>
-      </div>;
-      // With one card the button belongs inside it; with several, below them all.
-      const alone = group.length === 1;
+      // One card for everything suggested as this person: look, leave out what
+      // is wrong, confirm once.
+      const all = group.flat().sort((x, y) => (x.start ?? '').localeCompare(y.start ?? ''));
+      const ids = all.filter(kept).map((i) => i.track_id);
       return <section key={e.id} aria-label={t('review.looks', { name: e.name })}>
         <h2>{t('review.looks', { name: e.name })}</h2>
-        {cards(shown, alone ? bar : undefined)}
-        {more(e.id, group)}
-        {!alone && bar}
+        <ul className="plain grid people">
+          <Item visit={all} entities={entities} answer={answer} busy={send.isPending} kept={kept} keep={(i) => setOut((s) => flip(s, i.track_id))} ticked
+            confirm={<div className="row bulk">
+              <button type="button" className="primary" disabled={send.isPending || ids.length === 0} onClick={() => answer(ids, { entity: e.id })}>
+                {t('review.confirm', { n: ids.length, name: e.name })}
+              </button>
+            </div>} />
+        </ul>
       </section>;
     })}
     {groups.map((g, n) => {

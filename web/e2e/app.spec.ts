@@ -93,7 +93,7 @@ test('one visit is one card, and a wrong picture can be left out', async ({ page
     await route.fulfill({ response: res, json: body });
   });
   await login(page, '/review');
-  await expect(page.getByRole('checkbox')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: /^Picture/ })).toHaveCount(2);
   await expect(page.getByRole('button', { name: 'Confirm 2 as Rex' })).toBeEnabled();
   await page.getByRole('button', { name: 'Picture 1' }).click();
   await expect(page.getByRole('button', { name: 'Picture 1' })).toHaveAttribute('aria-pressed', 'false');

@@ -48,7 +48,7 @@ export const en = {
   'episodes.merge': 'Merge selected', 'episodes.merge.confirm': 'Merge the selected episodes into one?', 'episodes.select': 'Select episode {when}', 'episodes.open': 'Details',
   'review.isPerson': 'It’s a person', 'review.isPet': 'It’s a pet', 'review.nobody': 'Nobody there', 'review.arePeople': 'They are people',
   'review.group': 'Group {n}: looks like one subject ({count})', 'review.singles': 'Seen once', 'review.showAll': 'Show all {n}',
-  'review.visit': 'One visit: {n} of {total} pictures. Tap a picture to leave it out, hold it to enlarge.', 'review.picture': 'Picture {n}',
+  'review.visit': '{n} of {total} pictures. Tap a picture to leave it out, hold it to enlarge.', 'review.picture': 'Picture {n}',
   'review.include': 'Include this picture', 'review.previous': 'Previous', 'review.next': 'Next',
   'review.auto': 'Named automatically ({n})', 'review.autoNote': 'Strong matches with people you labelled. Their names are already used. Tap a name to confirm or correct one.',
   'review.recognising': '{n} recordings are still being recognised. Their pictures appear here when ready.',
