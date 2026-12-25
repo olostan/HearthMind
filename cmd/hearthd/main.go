@@ -484,6 +484,7 @@ func serve(ctx context.Context, c *core.Core) error {
 	every(time.Minute, "backup", c.ScheduledBackup)
 	every(time.Hour, "retention", c.ApplyRetention)
 	every(time.Minute, "notify", c.Notify)
+	every(10*time.Second, "receipts", c.ReadReceipts)
 	slog.Info("hearthd listening", "address", c.Cfg.Listen, "version", version)
 	return g.Wait()
 }

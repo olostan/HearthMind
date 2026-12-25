@@ -129,6 +129,10 @@ func (c *Core) ReplayRevocations(ctx context.Context) error {
 					return err
 				}
 			}
+		case "receipt":
+			if err := c.DeleteReceipt(ctx, "recovery", e.Key); err != nil && !errors.Is(err, ErrNotFound) {
+				return err
+			}
 		case "event":
 			parts := strings.SplitN(e.Key, "|", 4)
 			if len(parts) != 4 {
@@ -298,6 +302,26 @@ func (c *Core) Recover(ctx context.Context) error {
 		return err
 	}, "SELECT id FROM media_assets WHERE state IN ('evict_pending','erase_pending')"); err != nil {
 		return err
+	}
+	var receipts []fileRef
+	var receiptIDs []string
+	if err := each(ctx, c.DB.Read, func(r *sql.Rows) error {
+		var id string
+		var f fileRef
+		err := r.Scan(&id, &f.volume, &f.key)
+		receiptIDs, receipts = append(receiptIDs, id), append(receipts, f)
+		return err
+	}, "SELECT id,volume,rel_key FROM receipts WHERE state='erasing'"); err != nil {
+		return err
+	}
+	for i, f := range receipts {
+		if err := c.Files.Remove(f.volume, f.key); err != nil {
+			c.Log.Warn("receipt removal still pending", "error", err)
+			continue
+		}
+		if err := c.tx(ctx, func(t *sql.Tx) error { return exec(ctx, t, "DELETE FROM receipts WHERE id=?", receiptIDs[i]) }); err != nil {
+			return err
+		}
 	}
 	for _, id := range pending {
 		if err := c.finishRemoval(ctx, id); err != nil {

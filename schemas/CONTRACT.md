@@ -191,6 +191,11 @@ Answer      {session_id,mode:"deterministic"|"llm_routed",intent,language,statem
 - `Camera.retain_days` (0 = keep forever), settable by `PATCH /cameras/{id}` (A).
 - `GET /system` volumes carry `days_to_full` (number or null).
 
+### Receipts
+- `POST /receipts` raw JPEG/PNG body (≤ 10 MB) → `{id}`; `GET /receipts` → `{items:[{id,state:"pending"|"read"|"confirmed"|"failed",items:[{name,quantity_text,price,raw,low_confidence}],purchased_at,author,created_at,note_id}]}`
+- `GET /receipts/{id}/image`; `POST /receipts/{id}/confirm` `{items:[{name,quantity_text?}],purchased_at?}` → `{note_id}`; `DELETE /receipts/{id}` → 202.
+- SSE type `receipt.updated`. Insight kind `unused_supply`.
+
 ### Additions
 - `GET /auth/me` and `POST /auth/login` also return `timezone` (household).
 - `?language=en|uk` applies to every endpoint that returns server-written text.

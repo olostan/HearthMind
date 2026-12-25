@@ -142,6 +142,22 @@ func (c *Core) Cognize(ctx context.Context) error {
 				}
 			}
 		}
+		// Bought again soon, with nothing saying the earlier one ran out. That is
+		// all the evidence there is: consumption is never observed.
+		if err := each(ctx, t, func(r *sql.Rows) error {
+			var name, note string
+			if err := r.Scan(&name, &note); err != nil {
+				return err
+			}
+			return c.insight(ctx, t, "unused_supply", "unused:"+name+":"+note, "", map[string]any{"item": name, "note_id": note}, 0.25)
+		}, `WITH bought AS (SELECT json_extract(i.value,'$.name') AS name, n.id, n.occurred_at AS at FROM user_notes n, json_each(n.items) i
+				WHERE n.current=1 AND n.kind IN ('bought','receipt'))
+			SELECT b.name, b.id FROM bought b JOIN bought a ON a.name=b.name AND a.at<b.at AND b.at-a.at BETWEEN 86400000 AND 604800000
+			WHERE b.at>?1 AND NOT EXISTS(SELECT 1 FROM user_notes r, json_each(r.items) i
+				WHERE r.current=1 AND r.kind='ran_out' AND json_extract(i.value,'$.name')=b.name AND r.occurred_at BETWEEN a.at AND b.at)
+			GROUP BY b.name`, c.now()-2*86_400_000); err != nil {
+			return err
+		}
 		// A purchase after the report withdraws the suggestion.
 		return each(ctx, t, func(*sql.Rows) error { return nil }, `UPDATE insights SET status='expired' WHERE kind='restock' AND status='candidate'
 			AND json_extract(data,'$.item') NOT IN (SELECT value FROM json_each(?)) RETURNING id`, js(lowNames(supplies)))
@@ -219,6 +235,10 @@ func (c *Core) Insights(ctx context.Context, lang string) ([]Insight, error) {
 		}
 		i.CreatedAt = c.At(at)
 		switch i.Kind {
+		case "unused_supply":
+			i.Title = say(lang, "Possibly unused", "Можливо, не використано")
+			i.Body = fmt.Sprintf(say(lang, "%s was bought again within a week and nothing says the earlier one ran out. Use is not observed.",
+				"%s купили знову протягом тижня, і ніхто не повідомляв, що попереднє закінчилося. Витрачання не спостерігається."), d["item"])
 		case "restock":
 			i.Title = say(lang, "Possibly running low", "Можливо, закінчується")
 			i.Body = fmt.Sprintf(say(lang, "%s was reported as run out and no later purchase is recorded.", "Повідомляли, що %s закінчилося, і пізнішої покупки не записано."), d["item"])

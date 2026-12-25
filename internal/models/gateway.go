@@ -236,3 +236,52 @@ func (e *Embedder) Embed(ctx context.Context, texts []string) ([][]float32, stri
 	}
 	return out, model, nil
 }
+
+// OCRLine is one recognised line; Box is normalised [x,y,w,h].
+type OCRLine struct {
+	Text       string    `json:"text"`
+	Confidence float64   `json:"confidence"`
+	Box        []float64 `json:"box"`
+}
+
+// OCR calls the loopback inference service (schemas/CONTRACT.md).
+type OCR struct {
+	URL    string
+	Client *http.Client
+}
+
+// Read returns the lines of one image and the exact model identity used.
+func (o *OCR) Read(ctx context.Context, contentType string, image []byte) ([]OCRLine, string, error) {
+	if o == nil || o.URL == "" {
+		return nil, "", fmt.Errorf("%w: OCR not configured", ErrUnavailable)
+	}
+	client := o.Client
+	if client == nil {
+		client = &http.Client{Timeout: 3 * time.Minute, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(o.URL, "/")+"/v1/ocr", bytes.NewReader(image))
+	if err != nil {
+		return nil, "", ErrUnavailable
+	}
+	req.Header.Set("Content-Type", contentType)
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, "", fmt.Errorf("%w: OCR service not reachable", ErrUnavailable)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 500 || resp.StatusCode == http.StatusNotFound {
+		return nil, "", fmt.Errorf("%w: OCR service answered %d", ErrUnavailable, resp.StatusCode)
+	} else if resp.StatusCode != http.StatusOK {
+		return nil, "", fmt.Errorf("OCR service rejected the image (%d)", resp.StatusCode)
+	}
+	var reply struct {
+		Model  string    `json:"model"`
+		Width  int       `json:"width"`
+		Height int       `json:"height"`
+		Lines  []OCRLine `json:"lines"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 2<<20)).Decode(&reply); err != nil || len(reply.Lines) > 2000 {
+		return nil, "", errors.New("bad OCR reply")
+	}
+	return reply.Lines, reply.Model, nil
+}

@@ -195,7 +195,8 @@ func (c *Core) backupEvidence(ctx context.Context, rec []age.Recipient) error {
 		err := r.Scan(&sha, &f.volume, &f.key)
 		keep[sha+".age"] = f
 		return err
-	}, "SELECT sha256,volume,rel_key FROM media_assets WHERE state IN ('available','missing')"); err != nil {
+	}, `SELECT sha256,volume,rel_key FROM media_assets WHERE state IN ('available','missing')
+		UNION SELECT sha256,volume,rel_key FROM receipts WHERE state<>'erasing'`); err != nil {
 		return err
 	}
 	// Evicted and erased originals leave the backup too.
@@ -434,7 +435,8 @@ func (c *Core) RestoreEvidence(ctx context.Context, identityFile string) (restor
 		err := r.Scan(&x.id, &x.sha, &x.vol, &x.key)
 		rows = append(rows, x)
 		return err
-	}, "SELECT id,sha256,volume,rel_key FROM media_assets WHERE state IN ('available','missing') ORDER BY id"); err != nil {
+	}, `SELECT id,sha256,volume,rel_key FROM media_assets WHERE state IN ('available','missing')
+		UNION ALL SELECT id,sha256,volume,rel_key FROM receipts WHERE state<>'erasing' ORDER BY id`); err != nil {
 		return 0, err
 	}
 	var failed []error

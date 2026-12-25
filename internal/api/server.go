@@ -506,6 +506,42 @@ func (s *Server) Handler() http.Handler {
 		nid, err := c.ReviseNote(ctx(r), ses.user.ID, id(r), in.Text, in.Items)
 		return map[string]string{"id": nid}, err
 	})
+	h("POST /api/v1/receipts", func(w http.ResponseWriter, r *http.Request, ses session) (any, error) {
+		nid, err := c.AddReceipt(ctx(r), ses.user.ID, http.MaxBytesReader(w, r.Body, 11<<20))
+		return map[string]string{"id": nid}, err
+	})
+	h("GET /api/v1/receipts", func(_ http.ResponseWriter, r *http.Request, _ session) (any, error) {
+		return list(c.Receipts(ctx(r)))
+	})
+	h("GET /api/v1/receipts/{id}/image", func(w http.ResponseWriter, r *http.Request, _ session) (any, error) {
+		vol, key, kind, err := c.ReceiptImage(ctx(r), id(r))
+		if err != nil {
+			return nil, err
+		}
+		f, err := c.Files.Open(vol, key)
+		if err != nil {
+			return nil, err
+		}
+		defer f.Close()
+		w.Header().Set("Content-Type", kind)
+		w.Header().Set("Cache-Control", "no-store")
+		_, err = io.Copy(w, f)
+		return nil, err
+	})
+	h("POST /api/v1/receipts/{id}/confirm", func(w http.ResponseWriter, r *http.Request, ses session) (any, error) {
+		var in struct {
+			Items       []core.Item `json:"items"`
+			PurchasedAt *time.Time  `json:"purchased_at"`
+		}
+		if err := body(w, r, &in); err != nil {
+			return nil, err
+		}
+		nid, err := c.ConfirmReceipt(ctx(r), ses.user.ID, id(r), in.Items, in.PurchasedAt)
+		return map[string]string{"note_id": nid}, err
+	})
+	h("DELETE /api/v1/receipts/{id}", func(_ http.ResponseWriter, r *http.Request, ses session) (any, error) {
+		return accepted, c.DeleteReceipt(ctx(r), ses.user.ID, id(r))
+	})
 	h("GET /api/v1/supplies", func(_ http.ResponseWriter, r *http.Request, _ session) (any, error) {
 		items, err := c.Supplies(ctx(r))
 		if s.lang(r) == "uk" {

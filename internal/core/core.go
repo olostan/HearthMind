@@ -45,6 +45,7 @@ type Core struct {
 	Files    *evidence.Store
 	Gateway  *models.Gateway
 	Embedder *models.Embedder
+	OCR      *models.OCR
 	Compute  compute.Coordinator
 	Push     *push.Sender // nil unless enabled
 	Log      *slog.Logger
@@ -88,6 +89,7 @@ func New(cfg *config.Config, d *db.DB) (*Core, error) {
 	}
 	if cfg.Embedding.URL != "" {
 		c.Embedder = &models.Embedder{URL: cfg.Embedding.URL, Model: cfg.Embedding.Model}
+		c.OCR = &models.OCR{URL: cfg.Embedding.URL}
 	}
 	return c, nil
 }
