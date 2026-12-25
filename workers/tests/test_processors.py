@@ -125,8 +125,13 @@ def test_transcribe_without_audio_needs_no_model(video, tmp_path):
 
 
 def test_language_choice():
-    assert transcribe.choose_language({"ru": 0.6, "uk": 0.3, "en": 0.01}) == "uk"
-    assert transcribe.choose_language({"ja": 0.99, "uk": 0.01}) is None
+    pick = transcribe.candidate_languages
+    assert pick({"en": 0.98, "uk": 0.01}) == ["en"]
+    assert pick({"uk": 0.9, "ru": 0.05}) == ["uk"]
+    assert pick({"en": 0.5, "uk": 0.4}) == ["en", "uk"]
+    # Mixed speech is often heard as a neighbouring language: decode both, never skip.
+    assert pick({"ru": 0.6, "uk": 0.3, "en": 0.01}) == ["en", "uk"]
+    assert pick({"pl": 0.99, "uk": 0.001}) == ["en", "uk"]
 
 
 def test_audio_decoding_is_16k_mono(tmp_path):

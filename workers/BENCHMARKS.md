@@ -181,3 +181,10 @@ The source recordings differ in loudness by up to 200 times; without evening the
 volume the last row is about 40 %. Single-language clips stay near 18-20 %.
 `transcribe@3` runs at about 3.5 times real time on these clips. A switch inside
 a sentence with no pause was not measured.
+
+`transcribe@3` skipped a stretch when the detector gave English and Ukrainian together
+under 20 %, which silently lost short mixed sentences heard as Russian, Polish or
+Portuguese. `transcribe@4` decodes both languages instead. On 23 short scripted
+recordings from two household speakers (kept outside the repository), word error
+went from 35 % to 33 %, and on the joined clips above it did not get worse. These are
+small samples, and the recordings include mid-sentence switches.

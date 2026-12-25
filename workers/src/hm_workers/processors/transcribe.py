@@ -1,4 +1,4 @@
-"""transcribe@3: English/Ukrainian speech with per-clip speaker turns, and non-speech
+"""transcribe@4: English/Ukrainian speech with per-clip speaker turns, and non-speech
 sounds. The core creates this job only when audio is allowed."""
 
 from __future__ import annotations
@@ -54,11 +54,14 @@ def whisper():
     return _model
 
 
-def choose_language(probabilities: dict[str, float]) -> str | None:
-    """Prefer the household languages; Ukrainian is often mistaken for a neighbour."""
-    if sum(probabilities.get(code, 0.0) for code in LANGUAGES) < 0.2:
-        return None
-    return max(LANGUAGES, key=lambda code: probabilities.get(code, 0.0))
+def candidate_languages(probabilities: dict[str, float]) -> list[str]:
+    """The household languages worth decoding. Ukrainian, above all when mixed with English,
+    is often heard as a neighbouring language, so a stretch of speech is never skipped."""
+    ours = sum(probabilities.get(code, 0.0) for code in LANGUAGES)
+    best = max(LANGUAGES, key=lambda code: probabilities.get(code, 0.0))
+    if ours >= 0.5 and probabilities.get(best, 0.0) >= SURE * ours:
+        return [best]
+    return list(LANGUAGES)
 
 
 def decode_audio(media: Path) -> np.ndarray:
@@ -133,14 +136,8 @@ def speech(audio: np.ndarray, language: str | None) -> list[tuple[float, str, ob
         if language:
             candidates = [language]
         else:
-            probabilities = dict(model.detect_language(piece)[2])
-            chosen = choose_language(probabilities)
-            if chosen is None:
-                continue
-            ours = sum(probabilities.get(code, 0.0) for code in LANGUAGES)
             # When the detector is unsure, transcribe both and keep the surer text.
-            unsure = probabilities.get(chosen, 0.0) < SURE * ours
-            candidates = list(LANGUAGES) if unsure else [chosen]
+            candidates = candidate_languages(dict(model.detect_language(piece)[2]))
         results = [(*decode(model, piece, code), code) for code in candidates]
         _, segments, code = max(results, key=lambda r: r[0])
         out += [(start / SAMPLE_RATE, code, s) for s in segments]

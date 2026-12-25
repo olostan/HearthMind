@@ -94,7 +94,7 @@ receives jobs for that revision.
 relations between tracks of this result (at most 128); they are hypotheses, never actions.
 Keyframes are drawn from the attention windows first.
 
-`transcribe@3` (only when audio policy allows; `language` is per segment, the top-level one is the most spoken):
+`transcribe@4` (only when audio policy allows; `language` is per segment, the top-level one is the most spoken):
 ```json
 {"language":"uk|en|null",
  "segments":[{"start_ms":0,"end_ms":900,"text":"…","confidence":0.6,"speaker":"S1|null","language":"uk|en"}],

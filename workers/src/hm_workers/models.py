@@ -17,7 +17,7 @@ import httpx
 USER_AGENT = "hearthmind-models/0.1"
 
 # Output-contract version of each processor (schemas/CONTRACT.md section 3).
-PROCESSOR_VERSIONS = {"probe": "1", "perceive": "2", "identify": "1", "transcribe": "3"}
+PROCESSOR_VERSIONS = {"probe": "1", "perceive": "2", "identify": "1", "transcribe": "4"}
 
 # Which pinned models implement each processor (order is part of model_rev).
 PROCESSOR_MODELS = {

@@ -40,12 +40,13 @@ uv run pytest && uv run ruff check .
 | `probe@1` | metadata, thumbnail, proxy |
 | `perceive@2` | tracks, keyframes, attention `segments`, geometric `interactions` (`near`, `carrying`) |
 | `identify@1` | face, body and pet vectors |
-| `transcribe@3` | English/Ukrainian speech, language chosen per stretch between pauses, with per-clip speaker labels, and `sounds` from a closed label set |
+| `transcribe@4` | English/Ukrainian speech, language chosen per stretch between pauses, with per-clip speaker labels, and `sounds` from a closed label set |
 
 `interactions` are 2-D hypotheses: `near` is nearness in the image (only pairs involving a
 person, cat or dog); `carrying` needs a small object moving with a person. Speaker labels
-mean "same voice within this clip"; voice vectors never leave the process. A clip is
-transcribed in one language, so speech in the other may be lost.
+mean "same voice within this clip"; voice vectors never leave the process. A switch
+of language inside a sentence with no pause is written in one of the two, so words in the
+other may be lost or translated.
 
 `POST /v1/ocr` (`image/jpeg` or `image/png`, at most 20 MB and 40 megapixels) reads
 Ukrainian and English receipts. Upright or slightly tilted pages only: there is no
