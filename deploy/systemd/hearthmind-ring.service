@@ -6,7 +6,7 @@ Wants=network-online.target
 [Service]
 User=hm-ring
 SupplementaryGroups=hm-spool
-ExecStart=/usr/local/lib/hearthmind/venv-ring/bin/hm-ring --config /etc/hearthmind/ring.toml run
+ExecStart=/usr/local/lib/hearthmind/venv-ring/bin/hm-ring --config /etc/hearthmind/ring.toml serve
 UMask=0007
 ReadWritePaths=/var/lib/hearthmind-ring /var/lib/hearthmind-spool
 NoNewPrivileges=yes

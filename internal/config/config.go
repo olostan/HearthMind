@@ -103,6 +103,20 @@ type Compute struct {
 	BatchWait   Duration          `yaml:"batch_wait"`
 }
 
+// LAN is a second, HTTPS-only listener for phones on the home network. It does
+// not serve the worker interface or metrics.
+type LAN struct {
+	Listen  string `yaml:"listen"`
+	TLSCert string `yaml:"tls_cert"`
+	TLSKey  string `yaml:"tls_key"`
+}
+
+// RingControl reaches the Ring adapter's loopback setup interface.
+type RingControl struct {
+	URL       string `yaml:"url"`
+	TokenFile string `yaml:"token_file"`
+}
+
 type Config struct {
 	Database string   `yaml:"database"`
 	Listen   string   `yaml:"listen"`
@@ -127,6 +141,8 @@ type Config struct {
 	Push         Push                 `yaml:"push"`
 	Backup       Backup               `yaml:"backup"`
 	Cloud        Cloud                `yaml:"cloud"`
+	LAN          LAN                  `yaml:"lan"`
+	RingControl  RingControl          `yaml:"ring_control"`
 	// Path is the file this configuration came from.
 	Path          string   `yaml:"-"`
 	Identity      Identity `yaml:"identity"`
@@ -252,6 +268,16 @@ func (c *Config) Validate() error {
 		bad("listen: %v", err)
 	} else if !loopback(host) && (c.TLSCert == "" || c.TLSKey == "") {
 		bad("listen %s is not loopback: tls_cert and tls_key are required", c.Listen)
+	}
+	if l := c.LAN; l.Listen != "" {
+		if _, _, err := net.SplitHostPort(l.Listen); err != nil || l.TLSCert == "" || l.TLSKey == "" {
+			bad("lan needs a listen address, tls_cert and tls_key")
+		}
+	}
+	if u := c.RingControl.URL; u != "" {
+		if p, err := url.Parse(u); err != nil || !loopback(p.Hostname()) {
+			bad("ring_control.url must be on this machine")
+		}
 	}
 	if _, err := time.Parse("15:04", c.Backup.At); err != nil || len(c.Backup.At) != 5 {
 		bad("backup.at must be HH:MM")

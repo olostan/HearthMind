@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import tomllib
 from dataclasses import dataclass, fields
 from pathlib import Path
@@ -18,6 +19,17 @@ class Config:
     request_interval_s: float = 2.0
     min_free_bytes: int = 20 * 1024**3
     max_downloads_per_cycle: int = 500
+    control_port: int = 18092  # loopback only, used by `serve`
+    control_token_file: Path | None = None
+
+    @property
+    def allowlist_path(self) -> Path:
+        """Cameras chosen in the web app; replaces `cameras` when present."""
+        return self.state_dir / "allowlist.json"
+
+    @property
+    def auto_flag(self) -> Path:
+        return self.state_dir / "AUTO"
 
     @property
     def token_path(self) -> Path:
@@ -42,7 +54,12 @@ class Config:
                 raise ValueError(f"missing config key: {key}")
             raw[key] = Path(raw[key])
         raw["cameras"] = tuple(str(c) for c in raw.get("cameras", []))
-        return cls(**raw)
+        if raw.get("control_token_file"):
+            raw["control_token_file"] = Path(raw["control_token_file"])
+        cfg = cls(**raw)
+        if cfg.allowlist_path.is_file():
+            cfg.cameras = tuple(json.loads(cfg.allowlist_path.read_text()))
+        return cfg
 
     def ensure_dirs(self) -> None:
         self.state_dir.mkdir(parents=True, exist_ok=True, mode=0o700)

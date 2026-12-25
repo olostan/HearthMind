@@ -726,6 +726,7 @@ func (s *Server) Handler() http.Handler {
 		}
 		writeJSON(w, 200, map[string]string{"status": "ready"})
 	})
+	s.ringRoutes(a)
 	mux.HandleFunc("GET /metrics", s.metrics)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) { writeError(w, core.ErrNotFound) })
 	mux.HandleFunc("/internal/", func(w http.ResponseWriter, _ *http.Request) { writeError(w, core.ErrNotFound) })
@@ -742,6 +743,18 @@ func headers(next http.Handler) http.Handler {
 		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'")
 		if r.TLS != nil {
 			h.Set("Strict-Transport-Security", "max-age=31536000")
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// HomeNetwork limits a handler to what people use: the worker interface and
+// metrics stay on the loopback listener.
+func HomeNetwork(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if p := path.Clean(r.URL.Path); p == "/metrics" || p == "/internal" || strings.HasPrefix(p, "/internal/") {
+			writeError(w, core.ErrNotFound)
+			return
 		}
 		next.ServeHTTP(w, r)
 	})

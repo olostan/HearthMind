@@ -1,4 +1,4 @@
-"""Operator CLI: hm-ring login | cameras | run | status | disable | enable."""
+"""Operator CLI: hm-ring login | cameras | run | serve | status | disable | enable."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ import sys
 
 from .client import USER_AGENT, AuthRequired, ProviderError, RingClient, save_token
 from .config import Config
+from .control import serve
 from .ledger import Ledger
 from .spool import Spool
 from .sync import Syncer
@@ -98,6 +99,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("cameras")
     sub.add_parser("status")
     sub.add_parser("disable")
+    sub.add_parser("serve")
     sub.add_parser("enable")
     sub.add_parser("run").add_argument("--once", action="store_true")
     args = ap.parse_args(argv)
@@ -112,6 +114,8 @@ def main(argv: list[str] | None = None) -> int:
     ledger = Ledger(cfg.ledger_path)
     try:
         match args.command:
+            case "serve":
+                return asyncio.run(serve(cfg, ledger))
             case "login":
                 return asyncio.run(login(cfg, ledger))
             case "cameras":

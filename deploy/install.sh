@@ -97,13 +97,25 @@ if [ ! -s "$etc/worker.token" ] && [ $dry = 0 ]; then
   printf '%s\n' "$token" >"$etc/worker.token"
 fi
 
+# The web setup page reaches the Ring service over loopback with this secret.
+if [ $dry = 0 ]; then
+  if [ ! -s "$etc/ring-control.token" ]; then
+    install -m 0640 -o root -g hm-spool /dev/null "$etc/ring-control.token"
+    head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' >"$etc/ring-control.token"
+  fi
+  grep -q '^control_token_file' "$etc/ring.toml" ||
+    printf 'control_token_file = "%s"\n' "$etc/ring-control.token" >>"$etc/ring.toml"
+  grep -q '^ring_control:' "$etc/hearthmind.yaml" ||
+    printf 'ring_control: {url: "http://127.0.0.1:18092", token_file: "%s"}\n' "$etc/ring-control.token" >>"$etc/hearthmind.yaml"
+fi
+
 for unit in "$src"/deploy/systemd/*.service; do
   run install -m 0644 "$unit" /etc/systemd/system/
 done
 run systemctl daemon-reload
-# The Ring adapter is installed but left disabled until the owner logs in.
-run systemctl enable hearthd.service hearthmind-embed.service hearthmind-worker.service
-run systemctl restart hearthd.service hearthmind-embed.service hearthmind-worker.service
+# The Ring service contacts Ring only after someone signs in and asks for a download.
+run systemctl enable hearthd.service hearthmind-embed.service hearthmind-worker.service hearthmind-ring.service
+run systemctl restart hearthd.service hearthmind-embed.service hearthmind-worker.service hearthmind-ring.service
 
 cat <<MSG
 

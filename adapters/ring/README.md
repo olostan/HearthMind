@@ -20,6 +20,7 @@ cameras = []                             # Ring camera ids; EMPTY downloads NOTH
 uv run hm-ring --config ring.toml login      # prompts for password and 2FA code
 uv run hm-ring --config ring.toml cameras    # ids to put in the allowlist
 uv run hm-ring --config ring.toml run [--once]
+uv run hm-ring --config ring.toml serve      # web setup; downloads on request (needs control_token_file)
 uv run hm-ring --config ring.toml status
 uv run hm-ring --config ring.toml disable | enable
 uv run hm-import --spool /var/lib/hearthmind/spool --camera <slug> [--start ISO+offset | --use-mtime] PATH...

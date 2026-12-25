@@ -34,6 +34,7 @@ const usage = `usage: hearthd [-config FILE] <command>
   init                                 create directories, volumes and the database; migrate
   doctor                               check configuration, storage, database and models
   diagnostics FILE                     write a report without household content
+  lan-cert DIR                         create a self-signed home-network certificate
   user set NAME admin|adult            create or reset an account (password on stdin)
   camera add SLUG NAME [-provider P] [-ref R] [-location L]
   camera allow SLUG PERMISSION[=false]...   capture analysis identity audio describe export cloud_text
@@ -91,6 +92,12 @@ func run(ctx context.Context, cfgPath string, args []string) error {
 			fmt.Printf("recipient: %s\nKeep %s off this machine as well; without it no backup can be read.\n", recipient, args[1])
 		}
 		return err
+	}
+	if args[0] == "lan-cert" {
+		if len(args) != 2 {
+			return errUsage
+		}
+		return homeCert(args[1])
 	}
 	cfg, err := config.Load(cfgPath)
 	if err != nil {
@@ -433,9 +440,10 @@ func serve(ctx context.Context, c *core.Core) error {
 	if err := c.Recover(ctx); err != nil {
 		return err
 	}
+	handler := (&api.Server{Core: c, Version: version}).Handler()
 	srv := &http.Server{
 		Addr:              c.Cfg.Listen,
-		Handler:           (&api.Server{Core: c, Version: version}).Handler(),
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 	}
@@ -461,6 +469,20 @@ func serve(ctx context.Context, c *core.Core) error {
 		}
 		return nil
 	})
+	if l := c.Cfg.LAN; l.Listen != "" {
+		lan := &http.Server{Addr: l.Listen, Handler: api.HomeNetwork(handler),
+			ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
+		g.Go(func() error {
+			if err := lan.ListenAndServeTLS(l.TLSCert, l.TLSKey); !errors.Is(err, http.ErrServerClosed) {
+				return err
+			}
+			return nil
+		})
+		g.Go(func() error {
+			<-ctx.Done()
+			return lan.Close()
+		})
+	}
 	every := func(d time.Duration, name string, fn func(context.Context) error) {
 		g.Go(func() error {
 			t := time.NewTicker(d)

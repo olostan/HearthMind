@@ -249,6 +249,15 @@ function api(req, res, url, body) {
   if (p === '/supplies') return list(db.notes.flatMap((n) => (n.items ?? []).map((i) => ({ name: i.name, status: n.kind === 'ran_out' ? 'likely_low' : 'likely_available', basis: 'user_said', since: n.occurred_at, note_ids: [n.id], explanation: 'From your note.' }))));
   if (p === '/privacy') return send(200, { pause: db.pause, cameras: db.cameras, cloud: db.cloud, visitor_retention_hours: 72 });
   if (p === '/privacy/pause') { if (role !== 'admin') return fail(403, 'forbidden', 'admin only'); db.pause = body.pause; return send(200, { pause: db.pause }); }
+  if (p.startsWith('/ring')) {
+    const ring = db.ring ??= { authenticated: false, auto: false, cameras: [{ ref: '123', name: 'Front door', has_subscription: true, selected: false, identity: false }] };
+    if (p === '/ring') return send(200, { configured: true, authenticated: ring.authenticated, status: 'ok', syncing: false, auto: ring.auto, disabled: false, blocked: '', last_cycle_at: '', allowed: ring.cameras.filter((c) => c.selected).map((c) => c.ref), events: {} });
+    if (p === '/ring/login') { const b = body; if (b.code) ring.authenticated = true; return send(200, { result: b.code ? 'ok' : 'need_code' }); }
+    if (p === '/ring/cameras' && req.method === 'GET') return send(200, { items: ring.cameras });
+    if (p === '/ring/cameras') { ring.cameras = body.cameras; return send(200, {}); }
+    if (p === '/ring/auto') { ring.auto = body.auto; return send(200, {}); }
+    return send(200, {});
+  }
   if (p === '/system') return send(200, {
     version: 'mock', jobs: [{ processor: 'perceive', state: 'PENDING', count: 2, blocked_reason: 'compute busy', oldest_age_s: 340 }],
     storage: { volumes: [{ name: 'hot', free_bytes: 4e11, total_bytes: 9e11, state: 'ok', days_to_full: 120 }], assets: db.clips.length, bytes: 12e6 },

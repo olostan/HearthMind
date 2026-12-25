@@ -3,7 +3,11 @@ name = "hearthmind-ring-adapter"
 version = "0.1.0"
 description = "HearthMind Ring source adapter and manual import (spool writer)"
 requires-python = ">=3.14"
-dependencies = ["ring-doorbell==0.11.2", "av>=19,<20"]
+dependencies = [
+    "ring-doorbell==0.11.2",
+    "av>=19,<20",
+    "aiohttp>=3.9",
+]
 
 [project.scripts]
 hm-ring = "hm_ring.cli:main"

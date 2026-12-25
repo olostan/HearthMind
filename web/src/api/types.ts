@@ -142,3 +142,9 @@ export interface ProcessorInfo {
   used: { version: string; model_rev: string; current_results: number; old_results: number }[] | null;
 }
 export interface ServerEvent { type: string; ref: string | null }
+
+export interface RingStatus {
+  configured: boolean; authenticated: boolean; status: string; syncing: boolean; auto: boolean; disabled: boolean;
+  blocked: string; last_cycle_at: string; allowed: string[]; events: Record<string, number>;
+}
+export interface RingCamera { ref: string; name: string; has_subscription: boolean; selected: boolean; identity: boolean }

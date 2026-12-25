@@ -25,6 +25,7 @@ export const NAV: { to: string; key: Key; primary?: boolean }[] = [
   { to: '/notifications', key: 'nav.notifications' },
   { to: '/system', key: 'nav.system' },
   { to: '/privacy', key: 'nav.privacy' },
+  { to: '/setup', key: 'nav.setup' },
 ];
 
 export function LanguageSelect() {

@@ -63,7 +63,7 @@ function audit(): string[] {
 }
 
 const ROUTES = ['/', '/timeline', '/ask', '/review', '/episodes', '/search', '/people', '/people/e1', '/people/e3', '/supplies',
-  '/receipts', '/notifications', '/system', '/privacy', '/transparency', '/clips/a1'];
+  '/receipts', '/notifications', '/system', '/privacy', '/setup', '/transparency', '/clips/a1'];
 
 async function settle(page: Page) {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

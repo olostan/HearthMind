@@ -37,6 +37,16 @@ Use `hearthd ...` and `hm-ring ...` directly, without `sudo -u`; start Ring with
 if the services should run while you are logged out. Upgrade by running the same
 two commands (`--data` is remembered).
 
+**From a phone on the same Wi-Fi:** add `--lan`, then open
+`https://COMPUTER-ADDRESS:8443`. The certificate is self-signed, so the browser
+warns once. Anyone on that network can reach the sign-in page; worker routes and
+metrics are not served there. Delete `lan.crt` and `lan.key` and run the
+installer again if the computer's address changes.
+
+**Ring from the web app:** an administrator signs in to Ring, chooses cameras and
+starts downloads on the Setup page. Downloading repeats on its own only after
+"Keep downloading" is switched on.
+
 **Weaker isolation:** all services run as you, without the unit sandboxing, so
 any program running as your user, or a compromised media or model library, can
 read the footage and the Ring login. Use the system install if that matters.

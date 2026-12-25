@@ -23,7 +23,7 @@ test('every screen renders without horizontal overflow', async ({ page }) => {
   await login(page);
   await expect(page.getByText('Disk usage above 80%')).toBeVisible();
   await noOverflow(page);
-  for (const name of ['Timeline', 'Ask', 'Review', 'Episodes', 'Search', 'People & pets', 'Supplies', 'Receipts', 'Notifications', 'System', 'Privacy']) {
+  for (const name of ['Timeline', 'Ask', 'Review', 'Episodes', 'Search', 'People & pets', 'Supplies', 'Receipts', 'Notifications', 'System', 'Privacy', 'Setup']) {
     await go(page, name);
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     await noOverflow(page);

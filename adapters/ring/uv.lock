@@ -388,6 +388,7 @@ name = "hearthmind-ring-adapter"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "aiohttp" },
     { name = "av" },
     { name = "ring-doorbell" },
 ]
@@ -401,6 +402,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "aiohttp", specifier = ">=3.9" },
     { name = "av", specifier = ">=19,<20" },
     { name = "ring-doorbell", specifier = "==0.11.2" },
 ]
