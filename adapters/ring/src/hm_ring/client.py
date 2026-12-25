@@ -11,6 +11,8 @@ from typing import Protocol
 from .fsutil import write_json
 
 USER_AGENT = "HearthMind/0.1"
+MAX_CLIP_BYTES = 512 * 1024**2
+DOWNLOAD_TIMEOUT_S = 180
 
 
 class ProviderError(Exception):
@@ -130,12 +132,43 @@ class RingClient:
 
         device = await self._device(ref)
         try:
-            data = await device.async_recording_download(int(event_id))
+            # The playback link Ring's own apps use. The library's download endpoint
+            # answers 404 for recordings from many camera models.
+            url = await device.async_recording_url(int(event_id))
         except rex.RingError as exc:
             raise _translate(exc) from None
+        if not url:
+            raise NotAvailable("no subscription or no recording")
+        if not url.startswith("https://"):
+            raise ProviderError("recording link is not https")
+        data = await self._fetch(url)
         if not data:
-            raise NotAvailable("no subscription or empty recording")
+            raise NotAvailable("empty recording")
         return data
+
+    async def _fetch(self, url: str) -> bytes:
+        """A plain request: the signed link needs no Ring credentials, so none are sent.
+        The link itself is a secret and never appears in errors or logs."""
+        import aiohttp
+
+        data = bytearray()
+        limit = aiohttp.ClientTimeout(total=DOWNLOAD_TIMEOUT_S)
+        try:
+            async with (
+                aiohttp.ClientSession(timeout=limit) as web,
+                web.get(url) as res,
+            ):
+                if res.status in (403, 404, 410):
+                    raise NotAvailable("not found")
+                if res.status != 200:
+                    raise ProviderError(f"recording fetch status={res.status}")
+                async for chunk in res.content.iter_chunked(1 << 20):
+                    data += chunk
+                    if len(data) > MAX_CLIP_BYTES:
+                        raise ProviderError("recording is too large")
+        except (aiohttp.ClientError, TimeoutError) as exc:
+            raise ProviderError(f"recording fetch {type(exc).__name__}") from None
+        return bytes(data)
 
     async def close(self) -> None:
         await self._auth.async_close()

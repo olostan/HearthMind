@@ -7,7 +7,14 @@ import av
 import numpy as np
 import pytest
 
-from hm_ring.client import AuthRequired, Event, NotAvailable, ProviderError, save_token
+from hm_ring.client import (
+    AuthRequired,
+    Event,
+    NotAvailable,
+    ProviderError,
+    RingClient,
+    save_token,
+)
 from hm_ring.config import Config
 from hm_ring.importer import main as import_main
 from hm_ring.ledger import Ledger
@@ -283,3 +290,29 @@ def test_output_matches_shared_contract_fixtures(env):
     meta = json.loads((spool.ready / bundles(spool)[0] / "meta.json").read_text())
     assert set(meta) == set(json.loads((fixtures / "spool_meta.json").read_text()))
     assert set(scans(spool)[-1]) == set(json.loads((fixtures / "spool_scan.json").read_text()))
+
+
+def test_download_follows_the_playback_link_and_only_over_https():
+    class Device:
+        def __init__(self, url):
+            self.url = url
+
+        async def async_recording_url(self, recording_id):
+            return self.url
+
+    class Ring(RingClient):
+        def __init__(self, url):
+            self._devices = {"cam1": Device(url)}
+            self.fetched = []
+
+        async def _fetch(self, url):
+            self.fetched.append(url)
+            return b"video"
+
+    ok = Ring("https://files.example/x")
+    assert asyncio.run(ok.download("cam1", "7")) == b"video"
+    for url, error in (("http://files.example/x", ProviderError), (None, NotAvailable)):
+        bad = Ring(url)
+        with pytest.raises(error):
+            asyncio.run(bad.download("cam1", "7"))
+        assert bad.fetched == []
