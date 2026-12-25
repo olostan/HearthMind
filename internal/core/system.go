@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/olostan/HearthMind/internal/compute"
+	"github.com/olostan/HearthMind/internal/config"
 	"github.com/olostan/HearthMind/internal/models"
 )
 
@@ -288,15 +289,37 @@ func (c *Core) verifyActions(ctx context.Context, call models.Call, res *Describ
 	return nil
 }
 
+// describeNow reports whether the daily description window is open.
+func (c *Core) describeNow() bool {
+	from, to, err := config.Window(c.Cfg.ModelServer.DescribeHours)
+	if err != nil {
+		return false // validated at start; never run at a time nobody chose
+	}
+	now := c.Now().In(c.Loc)
+	at := now.Hour()*60 + now.Minute()
+	switch {
+	case from == to:
+		return true
+	case from < to:
+		return at >= from && at < to
+	}
+	return at >= from || at < to // spans midnight
+}
+
 // DescribeOne runs at most one description job through the model gateway. It
 // does nothing, and consumes no attempt, while the model is unavailable.
 func (c *Core) DescribeOne(ctx context.Context) (bool, error) {
 	preset := c.Cfg.ModelServer.Describe
-	if err := c.Gateway.Ready(ctx, preset, true); err != nil {
-		reason := "no usable vision model"
+	blocked := func(reason string) (bool, error) {
 		return false, c.tx(ctx, func(t *sql.Tx) error {
 			return exec(ctx, t, "UPDATE jobs SET blocked_reason=? WHERE processor='describe' AND state='PENDING'", reason)
 		})
+	}
+	if !c.describeNow() {
+		return blocked("waiting for " + c.Cfg.ModelServer.DescribeHours)
+	}
+	if err := c.Gateway.Ready(ctx, preset, true); err != nil {
+		return blocked("no usable vision model")
 	}
 	p := c.Cfg.Processors["describe"]
 	job, err := c.Claim(ctx, "hearthd", []Capability{{"describe", p.Version, p.ModelRev}})

@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"time"
 
 	"go.yaml.in/yaml/v3"
@@ -55,6 +56,9 @@ type ModelServer struct {
 	APIKeyFile string `yaml:"api_key_file"`
 	Chat       string `yaml:"chat_preset"`
 	Describe   string `yaml:"describe_preset"`
+	// DescribeHours limits descriptions to a daily "HH:MM-HH:MM" window in the
+	// configured timezone, for a model server that people also use. Empty: any time.
+	DescribeHours string `yaml:"describe_hours"`
 }
 
 type Embedding struct {
@@ -314,6 +318,9 @@ func (c *Config) Validate() error {
 			bad("%s must be a loopback URL", name)
 		}
 	}
+	if _, _, err := Window(c.ModelServer.DescribeHours); err != nil {
+		bad("model_server.describe_hours: %v", err)
+	}
 	switch c.Compute.Coordinator {
 	case "none":
 	case "resource-leased":
@@ -349,4 +356,18 @@ func Hash(v any) string {
 	}
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:8])
+}
+
+// Window parses "HH:MM-HH:MM" into minutes of the day. Empty is 0, 0.
+func Window(s string) (from, to int, err error) {
+	if s == "" {
+		return 0, 0, nil
+	}
+	a, b, ok := strings.Cut(s, "-")
+	x, errA := time.Parse("15:04", a)
+	y, errB := time.Parse("15:04", b)
+	if !ok || errA != nil || errB != nil || a == b {
+		return 0, 0, fmt.Errorf("want HH:MM-HH:MM, got %q", s)
+	}
+	return x.Hour()*60 + x.Minute(), y.Hour()*60 + y.Minute(), nil
 }

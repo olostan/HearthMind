@@ -195,3 +195,19 @@ and states with no names, paths or recorded content.
 Privacy page (or `PUT /api/v1/privacy/pause`) pauses ingest or analysis.
 `hm-ring disable` stops Ring downloads. Stopping the three services loses no
 accepted media.
+
+## Descriptions on a shared model server
+
+Descriptions need a vision-capable preset. With a llama.cpp router that people
+also use, give HearthMind its own preset (same model plus `mmproj`), take the
+router's lease, and limit descriptions to quiet hours. A router that keeps one
+model loaded (`--models-max 1`) swaps models: the next text request waits for a
+reload.
+
+```yaml
+compute: {coordinator: resource-leased, url: "http://127.0.0.1:17420", resources: {model_server: llm}}
+model_server: {url: "http://127.0.0.1:8080", trusted: true, describe_preset: qwen4-vision, describe_hours: "01:00-07:00"}
+```
+
+The lease only sees users who take it; requests sent straight to the router are
+invisible to it. Descriptions also need the camera's `describe` permission.
