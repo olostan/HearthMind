@@ -21,7 +21,7 @@ const (
 	doubtLimit       = 100
 )
 
-type labelled struct {
+type confirmedSight struct {
 	sample
 	name string
 	g    glimpse
@@ -31,9 +31,9 @@ type labelled struct {
 // to a classifier taught without them, or put one person in two places at once.
 // Confirming the same name again settles it.
 func (c *Core) Doubts(ctx context.Context) ([]ReviewItem, error) {
-	var all []labelled
+	var all []confirmedSight
 	err := each(ctx, c.DB.Read, func(r *sql.Rows) error {
-		var l labelled
+		var l confirmedSight
 		var b []byte
 		var boxes string
 		var start, end int64
@@ -78,16 +78,16 @@ func (c *Core) Doubts(ctx context.Context) ([]ReviewItem, error) {
 	return slices.Clone(c.doubts), nil
 }
 
-func (c *Core) findDoubts(ctx context.Context, all []labelled) ([]ReviewItem, error) {
+func (c *Core) findDoubts(ctx context.Context, all []confirmedSight) ([]ReviewItem, error) {
 	// Whole ten-minute moments are held out together: near-identical pictures
 	// would otherwise vouch for each other.
-	fold := func(l labelled) int {
+	fold := func(l confirmedSight) int {
 		h := fnv.New32a()
 		_, _ = io.WriteString(h, string(rune(l.at/600_000%1_000_000)))
 		return int(h.Sum32() % doubtFolds)
 	}
 	type doubt struct {
-		l      labelled
+		l      confirmedSight
 		entity string // who it looks like
 		p      float64
 	}
@@ -141,7 +141,7 @@ func (c *Core) findDoubts(ctx context.Context, all []labelled) ([]ReviewItem, er
 	}
 	// Two places at once: at least one of the two is wrong. Ask about the one
 	// believed less.
-	byAsset := map[string][]labelled{}
+	byAsset := map[string][]confirmedSight{}
 	for _, l := range all {
 		byAsset[l.g.asset] = append(byAsset[l.g.asset], l)
 	}
