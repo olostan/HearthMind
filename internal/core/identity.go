@@ -358,7 +358,7 @@ func (c *Core) Correct(ctx context.Context, userID string, in Correction) (strin
 			err := r.Scan(&s)
 			others = append(others, s)
 			return err
-		}, "SELECT DISTINCT track_id FROM track_embeddings WHERE track_id<>? AND created_at>=? LIMIT 500", in.TrackID, c.now()-7*86_400_000); err != nil {
+		}, "SELECT DISTINCT track_id FROM track_embeddings WHERE track_id<>? AND created_at>=?", in.TrackID, c.now()-7*86_400_000); err != nil {
 			return err
 		}
 		for _, o := range others {

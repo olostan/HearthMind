@@ -54,7 +54,7 @@ func (c *Core) rematch(ctx context.Context, t q) error {
 		err := r.Scan(&s)
 		ids = append(ids, s)
 		return err
-	}, "SELECT DISTINCT track_id FROM track_embeddings WHERE created_at>=? LIMIT 1000", c.now()-30*86_400_000); err != nil {
+	}, "SELECT DISTINCT track_id FROM track_embeddings WHERE created_at>=?", c.now()-30*86_400_000); err != nil {
 		return err
 	}
 	for _, id := range ids {
