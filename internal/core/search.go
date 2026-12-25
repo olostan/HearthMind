@@ -134,7 +134,7 @@ func (c *Core) Search(ctx context.Context, lang, query string, from, to int64, l
 				if err := r.Scan(&d.asset, &d.text, &d.source, &b); err != nil {
 					return err
 				}
-				if d.s = cosine(vecs[0], decodeVec(b)); d.s > 0.35 {
+				if d.s = cosine(vecs[0], decodeVec(b)); d.s >= c.Cfg.Embedding.MinSimilarity {
 					all = append(all, d)
 				}
 				return nil

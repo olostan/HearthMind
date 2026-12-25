@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { en, type Key } from './en';
 import { uk } from './uk';
+import { getZone } from '../lib/format';
 
 export type Lang = 'en' | 'uk';
 export type { Key };
@@ -33,13 +34,23 @@ export function I18nProvider({ children, lang: forced }: { children: ReactNode; 
     try { localStorage.setItem('hm_lang', lang); } catch { /* ignore */ }
   }, [lang]);
   const value = useMemo<I18n>(() => {
-    const full = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'medium' });
-    const short = new Intl.DateTimeFormat(lang, { timeStyle: 'medium' });
+    // Built on use: the household zone is only known after sign-in.
+    const format = (o: Intl.DateTimeFormatOptions) => {
+      const cache = new Map<string | undefined, Intl.DateTimeFormat>();
+      return (at: Date) => {
+        const timeZone = getZone();
+        let f = cache.get(timeZone);
+        if (!f) cache.set(timeZone, f = new Intl.DateTimeFormat(lang, { ...o, timeZone }));
+        return f.format(at);
+      };
+    };
+    const full = format({ dateStyle: 'medium', timeStyle: 'medium' });
+    const short = format({ timeStyle: 'medium' });
     return {
       lang, setLang,
       t: (key, params) => translate(lang, key, params),
-      dateTime: (iso) => (iso ? full.format(new Date(iso)) : translate(lang, 'common.unknownTime')),
-      time: (iso) => short.format(new Date(iso)),
+      dateTime: (iso) => (iso ? full(new Date(iso)) : translate(lang, 'common.unknownTime')),
+      time: (iso) => short(new Date(iso)),
     };
   }, [lang]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

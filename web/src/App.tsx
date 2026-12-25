@@ -17,6 +17,7 @@ import { People, EntityPage } from './pages/People';
 import { Supplies } from './pages/Supplies';
 import { SystemPage } from './pages/System';
 import { PrivacyPage } from './pages/Privacy';
+import { setZone } from './lib/format';
 
 export function App() {
   const { t } = useI18n();
@@ -25,7 +26,7 @@ export function App() {
   const [unreachable, setUnreachable] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
-  const start = (s: Session) => { setCsrf(s.csrf); setSession(s); };
+  const start = (s: Session) => { setCsrf(s.csrf); setZone(s.timezone); setSession(s); };
   const end = () => { setCsrf(''); qc.clear(); setSession(null); };
 
   useEffect(() => {

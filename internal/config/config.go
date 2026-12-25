@@ -60,6 +60,9 @@ type ModelServer struct {
 type Embedding struct {
 	URL   string `yaml:"url"`
 	Model string `yaml:"model"`
+	// MinSimilarity is the cosine floor for a semantic search hit. It depends
+	// on the model and is uncalibrated until measured on a household corpus.
+	MinSimilarity float64 `yaml:"min_similarity"`
 }
 
 type Compute struct {
@@ -162,6 +165,9 @@ func (c *Config) Defaults() {
 	dur(&c.LeaseTTL, time.Minute)
 	dur(&c.EpisodeGap, 3*time.Minute)
 	dur(&c.PresenceStale, 4*time.Hour)
+	if c.Embedding.MinSimilarity == 0 {
+		c.Embedding.MinSimilarity = 0.65
+	}
 	def(&c.Compute.Coordinator, "none")
 	def(&c.Compute.Owner, "hearthmind")
 	dur(&c.Compute.MaxHold, 5*time.Minute)

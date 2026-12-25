@@ -1,6 +1,6 @@
 // Mirrors schemas/CONTRACT.md section 5.
 export type Role = 'admin' | 'adult';
-export interface Session { user: { id: string; name: string; role: Role }; csrf: string }
+export interface Session { user: { id: string; name: string; role: Role }; csrf: string; timezone?: string }
 export interface List<T> { items: T[]; next_cursor?: string | null }
 
 export interface Policy {

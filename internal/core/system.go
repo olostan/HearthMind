@@ -157,7 +157,7 @@ func (c *Core) System(ctx context.Context, version string) (map[string]any, erro
 		"version": version, "jobs": jobs, "alerts": alerts, "models": modelList,
 		"storage": map[string]any{"volumes": volumes, "assets": assets, "bytes": bytes},
 		"adapter": map[string]any{"last_scan_at": lastScan, "last_error": adapterError},
-		"compute": map[string]any{"coordinator": c.Compute.Name(), "status": "lease on demand"},
+		"compute": map[string]any{"coordinator": c.Compute.Name(), "status": computeStatus(c.Compute.Name())},
 	}, nil
 }
 
@@ -280,4 +280,11 @@ func (c *Core) Housekeeping(ctx context.Context) error {
 		return err
 	}
 	return c.Recover(ctx)
+}
+
+func computeStatus(coordinator string) string {
+	if coordinator == "none" {
+		return "no coordinator; shared accelerators are not used by the core"
+	}
+	return "lease on demand"
 }

@@ -295,6 +295,9 @@ func importFiles(ctx context.Context, c *core.Core, camera string, args []string
 	}
 	var at *time.Time
 	if *start != "" {
+		if len(names) > 1 {
+			return errors.New("-start describes one recording; import the files one at a time")
+		}
 		t, err := time.Parse(time.RFC3339, *start)
 		if err != nil {
 			return err

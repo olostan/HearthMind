@@ -15,15 +15,39 @@ export function age(seconds: number | null): string {
   return `${Math.round(seconds / 3600)} h`;
 }
 export const percent = (x: number) => `${Math.round(x * 100)}%`;
-/** Local calendar day boundaries as RFC 3339. */
+// Calendar days and clock times are those of the household, not of the device
+// that happens to be looking. Undefined means the device zone.
+let zone: string | undefined;
+export function setZone(z: string | undefined) { zone = z || undefined; }
+export const getZone = () => zone;
+
+function wallClock(at: number): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+  }).formatToParts(at);
+  const n = (type: string) => Number(parts.find((p) => p.type === type)!.value);
+  return Date.UTC(n('year'), n('month') - 1, n('day'), n('hour'), n('minute'), n('second'));
+}
+
+/** The instant at which the household clock reads the given wall time. */
+function instant(date: string, h: number, m: number, s: number, ms: number): string {
+  const [y, mo, d] = date.split('-').map(Number);
+  const wall = Date.UTC(y, mo - 1, d, h, m, s);
+  const offset = (at: number) => wallClock(at) - at;
+  // The second step settles days on which the offset changes.
+  const first = wall - offset(wall);
+  return new Date(wall - offset(first) + ms).toISOString();
+}
+/** Household calendar day boundaries as RFC 3339. */
 export function dayStart(date: string): string | undefined {
-  return date ? new Date(`${date}T00:00:00`).toISOString() : undefined;
+  return date ? instant(date, 0, 0, 0, 0) : undefined;
 }
 export function dayEnd(date: string): string | undefined {
-  return date ? new Date(`${date}T23:59:59.999`).toISOString() : undefined;
+  return date ? instant(date, 23, 59, 59, 999) : undefined;
 }
 export function today(now = new Date()): string {
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  return new Date(wallClock(now.getTime())).toISOString().slice(0, 10);
 }
 /** Parses "name, quantity" lines. */
 export function parseItems(text: string): { name: string; quantity_text?: string }[] {

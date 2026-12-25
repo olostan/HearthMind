@@ -6,6 +6,7 @@ import { MaskEditor } from '../components/MaskEditor';
 import { ActionStatus, Card, Field, Loaded, Page, useAction } from '../components/ui';
 import { useI18n } from '../i18n';
 import { useSession } from '../Shell';
+import { getZone } from '../lib/format';
 
 const DIMENSIONS: (keyof Policy)[] = ['capture', 'analysis', 'identity', 'audio', 'describe', 'export', 'cloud_text'];
 const AFFECTED = ['privacy', 'cameras', 'timeline', 'asset', 'system'];
@@ -46,7 +47,7 @@ function AddCamera() {
       <Field label={t('people.name')}><input name="name" required /></Field>
       <Field label={t('privacy.slug')}><input name="slug" required pattern="[a-z0-9\-]{1,40}" /></Field>
       <Field label={t('privacy.location')}><input name="location" /></Field>
-      <Field label={t('privacy.timezone')}><input name="timezone" required defaultValue={Intl.DateTimeFormat().resolvedOptions().timeZone} /></Field>
+      <Field label={t('privacy.timezone')}><input name="timezone" required defaultValue={getZone() ?? Intl.DateTimeFormat().resolvedOptions().timeZone} /></Field>
       <Field label={t('privacy.provider')}><select name="source_provider"><option value="ring">Ring</option><option value="manual">manual</option></select></Field>
       <Field label={t('privacy.sourceRef')}><input name="source_ref" /></Field>
       <button type="submit" className="primary">{t('privacy.addCamera')}</button>

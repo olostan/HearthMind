@@ -172,7 +172,7 @@ func (c *Core) Coverage(ctx context.Context, from, to int64, cameraID string) ([
 		return nil
 	}
 	if err := each(ctx, c.DB.Read, add, `SELECT r.camera_id,c.name,r.from_at,COALESCE(r.to_at,?3),r.kind,r.reason FROM coverage_records r JOIN cameras c ON c.id=r.camera_id
-		WHERE r.from_at<=?2 AND COALESCE(r.to_at,?3)>=?1 AND (?4='' OR r.camera_id=?4) ORDER BY r.from_at LIMIT 500`, from, to, c.now(), cameraID); err != nil {
+		WHERE r.from_at<=?2 AND COALESCE(r.to_at,?3)>=?1 AND COALESCE(r.to_at,?3)-r.from_at>=1000 AND (?4='' OR r.camera_id=?4) ORDER BY r.from_at LIMIT 500`, from, to, c.now(), cameraID); err != nil {
 		return nil, err
 	}
 	err := each(ctx, c.DB.Read, add, `SELECT a.camera_id,c.name,min(a.start_at),max(a.start_at),'unprocessed',count(*)||' recording(s) not fully analysed'
