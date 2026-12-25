@@ -277,6 +277,9 @@ func (c *Core) Erase(ctx context.Context, actor, id string) error {
 	if err := c.finishRemoval(ctx, id); err != nil {
 		return err
 	}
+	if err := c.sweepStaging(ctx); err != nil {
+		return err
+	}
 	if err := c.Reproject(ctx, id); err != nil {
 		return err
 	}
@@ -295,6 +298,11 @@ func (c *Core) finishRemoval(ctx context.Context, id string) error {
 	}
 	if err := c.Files.Remove(vol, key); err != nil {
 		return err // stays pending and unreadable until the volume returns
+	}
+	if state == "erase_pending" {
+		if err := c.removeDerived(id); err != nil {
+			return err
+		}
 	}
 	return c.tx(ctx, func(t *sql.Tx) error {
 		if err := exec(ctx, t, "UPDATE media_assets SET state=? WHERE id=?", next, id); err != nil {
@@ -340,7 +348,7 @@ func (c *Core) Recover(ctx context.Context) error {
 			c.Log.Warn("removal still pending", "asset", id, "error", err)
 		}
 	}
-	return nil
+	return c.sweep(ctx)
 }
 
 // Verify compares every available original with its recorded hash. A volume

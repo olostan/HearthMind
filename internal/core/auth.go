@@ -33,7 +33,13 @@ func hashPassword(pw string) string {
 	return "argon2id$" + base64.RawStdEncoding.EncodeToString(salt) + "$" + base64.RawStdEncoding.EncodeToString(h)
 }
 
+// hashSlots bounds the memory unauthenticated callers can make the service use:
+// each verification takes 64 MiB.
+var hashSlots = make(chan struct{}, 2)
+
 func checkPassword(stored, pw string) bool {
+	hashSlots <- struct{}{}
+	defer func() { <-hashSlots }()
 	p := strings.Split(stored, "$")
 	if len(p) != 3 {
 		return false
