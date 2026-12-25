@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"golang.org/x/sync/errgroup"
+	"golang.org/x/term"
 
 	"github.com/olostan/HearthMind/internal/api"
 	"github.com/olostan/HearthMind/internal/config"
@@ -168,7 +169,14 @@ func run(ctx context.Context, cfgPath string, args []string) error {
 	case cmd == "user set" && len(args) == 4:
 		var pw string
 		fmt.Fprint(os.Stderr, "password (10+ characters): ")
-		if _, err := fmt.Scanln(&pw); err != nil {
+		if fd := int(os.Stdin.Fd()); term.IsTerminal(fd) {
+			b, err := term.ReadPassword(fd) // not echoed
+			fmt.Fprintln(os.Stderr)
+			if err != nil {
+				return err
+			}
+			pw = string(b)
+		} else if _, err := fmt.Scanln(&pw); err != nil {
 			return errors.New("no password given (spaces are not supported here)")
 		}
 		return c.CreateUser(ctx, args[2], args[3], pw)
