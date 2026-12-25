@@ -24,6 +24,25 @@ GPU inference is optional and needs a second install step the script does not
 perform; see `workers/README.md`. Model licences and attributions are in
 `THIRD_PARTY_NOTICES.md`.
 
+## User-level install (no root)
+
+```sh
+deploy/build.sh
+build/deploy/install-user.sh --data /path/on/a/big/disk --fetch-models
+```
+
+It installs under `~/.local`, `~/.config/hearthmind` and systemd user units.
+Use `hearthd ...` and `hm-ring ...` directly, without `sudo -u`; start Ring with
+`systemctl --user enable --now hearthmind-ring`. Run `loginctl enable-linger`
+if the services should run while you are logged out. Upgrade by running the same
+two commands (`--data` is remembered).
+
+**Weaker isolation:** all services run as you, without the unit sandboxing, so
+any program running as your user, or a compromised media or model library, can
+read the footage and the Ring login. Use the system install if that matters.
+To remove it: `systemctl --user disable --now hearthd hearthmind-worker hearthmind-embed hearthmind-ring`, then
+delete the folders above and the data directory.
+
 ## Layout
 
 | Path | Owner | Holds |

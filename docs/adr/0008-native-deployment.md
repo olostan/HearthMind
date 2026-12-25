@@ -34,6 +34,11 @@ Isolation comes from unit settings: separate users, `ProtectSystem=strict`, expl
 
 `ring-adapter` has unrestricted outbound access: its cloud endpoints cannot be listed reliably by address. Restricting it by domain would need a filtering proxy, which is deferred.
 
+A user-level install (`deploy/install-user.sh`, owner direction 2026-12-24) is
+an alternative for a single-operator home machine. It needs no root and gives up
+the separate users and unit sandboxing above: every service, and any other
+program of that user, can read evidence, database and Ring token.
+
 ## Consequences
 
 **Positive:** simpler GPU setup and debugging.
