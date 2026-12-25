@@ -302,6 +302,17 @@ func (c *Core) applyIdentify(ctx context.Context, t q, l leased, runID string, r
 		}
 	}
 	for id := range tracks {
+		// What somebody already said about this track is learned from its new
+		// vectors, for instance once a "person" turned out to be a cat.
+		if err := exec(ctx, t, `INSERT INTO identity_samples(id,entity_id,track_id,kind,model_rev,vec,created_at)
+			SELECT lower(hex(randomblob(16))),h.entity_id,v.track_id,v.kind,v.model_rev,v.vec,? FROM identity_hypotheses h
+			JOIN entities e ON e.id=h.entity_id AND e.status='active' AND e.no_identify=0
+			JOIN track_embeddings v ON v.track_id=h.track_id
+			WHERE h.track_id=? AND h.status='current' AND h.method='correction'
+			AND NOT EXISTS(SELECT 1 FROM identity_samples s WHERE s.track_id=v.track_id AND s.kind=v.kind AND s.model_rev=v.model_rev)`,
+			c.now(), id); err != nil {
+			return err
+		}
 		if err := c.match(ctx, t, id); err != nil {
 			return err
 		}
@@ -419,9 +430,12 @@ func (c *Core) correctAll(ctx context.Context, userID string, in []Correction) (
 		}
 		// A person is recognised from other things than a pet, so look again.
 		if recategorised {
-			if err := c.Reprocess(ctx, userID, assetID, []string{"identify"}); err != nil &&
-				!errors.Is(err, ErrForbidden) && !errors.Is(err, ErrConflict) {
-				return nil, err
+			// Separately: a camera may allow one and not the other.
+			for _, processor := range []string{"identify", "describe"} {
+				if err := c.Reprocess(ctx, userID, assetID, []string{processor}); err != nil &&
+					!errors.Is(err, ErrForbidden) && !errors.Is(err, ErrConflict) {
+					return nil, err
+				}
 			}
 		}
 	}

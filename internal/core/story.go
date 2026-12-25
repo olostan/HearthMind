@@ -338,7 +338,7 @@ type StoryPartView struct {
 }
 
 // Story returns the newest story of a day. A paragraph is shown only while
-// every clip it rests on still has a description.
+// every clip it rests on may still be watched and analysed.
 func (c *Core) Story(ctx context.Context, date string) (StoryView, error) {
 	out := StoryView{Paragraphs: []StoryPartView{}, State: "idle"}
 	from, to, err := c.dayRange(date)
@@ -384,8 +384,15 @@ func (c *Core) Story(ctx context.Context, date string) (StoryView, error) {
 	}
 	when := map[string]int64{}
 	rooms := map[string]string{}
-	for _, n := range notes {
-		when[n.asset], rooms[n.asset] = n.at, n.room
+	if err := each(ctx, c.DB.Read, func(r *sql.Rows) error {
+		var id, room string
+		var at int64
+		err := r.Scan(&id, &room, &at)
+		when[id], rooms[id] = at, room
+		return err
+	}, `SELECT a.id,c.name,a.start_at FROM media_assets a JOIN cameras c ON c.id=a.camera_id AND c.p_analysis=1
+		WHERE a.start_at BETWEEN ? AND ? AND a.state='available'`, from, to); err != nil {
+		return out, err
 	}
 	// Identification switched off since it was written: show no names.
 	unnamed := map[string]bool{}

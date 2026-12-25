@@ -47,6 +47,7 @@ func (c *Core) invalidateCamera(ctx context.Context, t *sql.Tx, cam Camera) ([]f
 		return nil, err
 	}
 	for _, stmt := range []string{
+		"DELETE FROM day_stories WHERE EXISTS(SELECT 1 FROM media_assets a WHERE a.camera_id=? AND instr(day_stories.paragraphs,a.id)>0)",
 		"DELETE FROM derived_files WHERE asset_id IN " + assets,
 		"DELETE FROM search_documents WHERE asset_id IN " + assets,
 		"UPDATE processor_runs SET status='invalidated' WHERE status='current' AND asset_id IN " + assets,

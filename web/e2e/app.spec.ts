@@ -106,6 +106,12 @@ test('one visit is one card, and a wrong picture can be left out', async ({ page
   await expect(page.getByRole('button', { name: 'Picture 2' })).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('a sighting with nobody in it is dismissed in one tap', async ({ page }) => {
+  await login(page, '/review');
+  await page.getByRole('button', { name: 'Nobody there' }).click();
+  await expect(page.getByText('Nothing needs review.')).toBeVisible();
+});
+
 test('review can leave a subject unknown', async ({ page }) => {
   await login(page, '/review');
   await page.getByRole('button', { name: 'Leave unknown' }).click();

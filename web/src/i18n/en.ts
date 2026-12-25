@@ -45,7 +45,7 @@ export const en = {
   'search.source.description': 'description (inferred)', 'search.source.transcript': 'transcript', 'search.source.label': 'label', 'search.source.note': 'your note',
   'episodes.empty': 'No episodes in this range.', 'episodes.note': 'Note', 'episodes.revision': 'Revision {n}', 'episodes.split': 'Split from here', 'episodes.split.confirm': 'This clip and all later ones will form a new episode. Continue?',
   'episodes.merge': 'Merge selected', 'episodes.merge.confirm': 'Merge the selected episodes into one?', 'episodes.select': 'Select episode {when}', 'episodes.open': 'Details',
-  'review.isPerson': 'It’s a person', 'review.arePeople': 'They are people',
+  'review.isPerson': 'It’s a person', 'review.isPet': 'It’s a pet', 'review.nobody': 'Nobody there', 'review.arePeople': 'They are people',
   'review.group': 'Group {n}: looks like one subject ({count})', 'review.singles': 'Seen once', 'review.showAll': 'Show all {n}',
   'review.visit': 'One visit: {n} of {total} pictures. Tap a picture to leave it out, hold it to enlarge.', 'review.picture': 'Picture {n}',
   'review.include': 'Include this picture', 'review.previous': 'Previous', 'review.next': 'Next',

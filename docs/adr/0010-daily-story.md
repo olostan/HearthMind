@@ -20,7 +20,7 @@ with processor version, model and input fingerprint.
 
 The story is derived prose, never evidence or a fact: no belief, pattern or
 answer is built from it. Each paragraph keeps its clips and is shown only while
-all of them still have a description. Names are stored as entity references, so
+all of them are available; erasing a clip or changing a camera's mask deletes it. Names are stored as entity references, so
 forgetting somebody removes them.
 
 ## Consequences

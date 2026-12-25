@@ -46,7 +46,7 @@ export const uk: Record<Key, string> = {
   'search.source.description': 'опис (припущення)', 'search.source.transcript': 'транскрипт', 'search.source.label': 'мітка', 'search.source.note': 'ваша нотатка',
   'episodes.empty': 'За цей період епізодів немає.', 'episodes.note': 'Примітка', 'episodes.revision': 'Редакція {n}', 'episodes.split': 'Розділити звідси', 'episodes.split.confirm': 'Цей запис і всі пізніші утворять новий епізод. Продовжити?',
   'episodes.merge': 'Об’єднати вибрані', 'episodes.merge.confirm': 'Об’єднати вибрані епізоди в один?', 'episodes.select': 'Вибрати епізод {when}', 'episodes.open': 'Подробиці',
-  'review.isPerson': 'Це людина', 'review.arePeople': 'Це люди',
+  'review.isPerson': 'Це людина', 'review.isPet': 'Це тварина', 'review.nobody': 'Тут нікого', 'review.arePeople': 'Це люди',
   'review.group': 'Група {n}: схоже, це хтось один ({count})', 'review.singles': 'Поодинокі', 'review.showAll': 'Показати всі {n}',
   'review.visit': 'Один візит: фото {n} з {total}. Торкніться фото, щоб виключити його; утримуйте, щоб збільшити.', 'review.picture': 'Фото {n}',
   'review.include': 'Враховувати це фото', 'review.previous': 'Попереднє', 'review.next': 'Наступне',
