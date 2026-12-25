@@ -574,7 +574,11 @@ func (c *Core) applyDescribe(ctx context.Context, t q, l leased, runID, model st
 			NewID(), runID, l.assetID, lang, text, js(r.Actions), model); err != nil {
 			return err
 		}
-		if err := c.indexText(ctx, t, l.assetID, runID, "description", lang, text); err != nil {
+		plain, err := c.render(ctx, t, lang, text, false) // the index keeps no names
+		if err != nil {
+			return err
+		}
+		if err := c.indexText(ctx, t, l.assetID, runID, "description", lang, plain); err != nil {
 			return err
 		}
 	}

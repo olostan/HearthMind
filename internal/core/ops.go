@@ -84,6 +84,9 @@ func (c *Core) Revisions(ctx context.Context, assetID, lang string) ([]Revision,
 			if err := text(&v.Description, "SELECT text FROM clip_descriptions WHERE run_id=? AND language=?", lang); err != nil {
 				return nil, err
 			}
+			if v.Description, err = c.render(ctx, c.DB.Read, lang, v.Description, true); err != nil {
+				return nil, err
+			}
 		}
 	}
 	return out, nil

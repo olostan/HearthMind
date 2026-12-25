@@ -222,7 +222,10 @@ func (c *Core) System(ctx context.Context, version string) (map[string]any, erro
 	}, nil
 }
 
-const describePrompt = `describe/2. You see ordered frames from one short home camera clip, each preceded by its time.
+const describePrompt = `describe/3. You see ordered frames from one short home camera clip, each preceded by its time.
+People and pets are outlined in yellow boxes labelled P1, P2 and so on. In descriptions and actions, refer to a
+boxed subject only by its label, for example "P1 sits down". The same individual may carry different labels at
+different times. Do not mention the boxes themselves.
 Report only what is visible. Do not name or recognise people. Do not guess intentions.
 description_en and description_uk: one or two factual sentences (English, Ukrainian) saying the same thing.
 actions: visible actions with the frame times where they start and end; set uncertain when the frames leave doubt.
@@ -331,6 +334,11 @@ func (c *Core) DescribeOne(ctx context.Context) (bool, error) {
 	}
 	call := models.Call{Preset: preset, System: describePrompt, User: "Describe this clip.", Schema: describeSchema,
 		Priority: "low", Wait: c.Cfg.Compute.BatchWait.Std(), Timeout: c.Cfg.Compute.MaxHold.Std()}
+	subjects, err := c.subjects(ctx, job.AssetID)
+	if err != nil {
+		return release("tracks unavailable")
+	}
+	numbers := map[string]int{}
 	step := max(1, (len(job.Inputs)+7)/8)
 	for i := 0; i < len(job.Inputs) && len(call.Images) < 8; i += step {
 		in := job.Inputs[i]
@@ -348,7 +356,7 @@ func (c *Core) DescribeOne(ctx context.Context) (bool, error) {
 			}
 		}
 		f.Close()
-		call.Images = append(call.Images, models.Image{TimeMS: in.TMS, JPEG: b})
+		call.Images = append(call.Images, models.Image{TimeMS: in.TMS, JPEG: markSubjects(b, in.TMS, subjects, numbers)})
 	}
 	if len(call.Images) == 0 {
 		return true, c.Fail(ctx, "hearthd", job.ID, job.Generation, "bad_input", "no keyframes")
@@ -377,6 +385,10 @@ func (c *Core) DescribeOne(ctx context.Context) (bool, error) {
 		err = c.verifyActions(hctx, call, &res)
 	}
 	stop()
+	res.DescriptionEN, res.DescriptionUK = bindSubjects(res.DescriptionEN, numbers), bindSubjects(res.DescriptionUK, numbers)
+	for i := range res.Actions {
+		res.Actions[i].Action = bindSubjects(res.Actions[i].Action, numbers)
+	}
 	switch {
 	case errors.Is(err, compute.ErrBusy):
 		return release("GPU busy")
@@ -385,7 +397,7 @@ func (c *Core) DescribeOne(ctx context.Context) (bool, error) {
 	case err != nil:
 		return true, c.Fail(ctx, "hearthd", job.ID, job.Generation, "transient", "model call failed or reply invalid")
 	}
-	if err := c.Complete(ctx, "hearthd", job.ID, job.Generation, []byte(js(res)), "describe/2", model); err != nil {
+	if err := c.Complete(ctx, "hearthd", job.ID, job.Generation, []byte(js(res)), "describe/3", model); err != nil {
 		if errors.Is(err, ErrInvalid) {
 			return true, c.Fail(ctx, "hearthd", job.ID, job.Generation, "transient", "model reply failed validation")
 		}

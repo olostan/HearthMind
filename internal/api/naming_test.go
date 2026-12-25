@@ -144,3 +144,41 @@ func TestOneFaceCarriesAPersonThroughTheHoursButClothesDoNotCrossDays(t *testing
 		t.Fatalf("want Anna, only as possible: %+v", got)
 	}
 }
+
+func TestDescriptionsNameSubjectsWithWhatIsKnownWhenRead(t *testing.T) {
+	w := newWorld(t)
+	w.camera("yard", "capture", "analysis", "identity", "describe")
+	id := w.importClip("yard", w.now.Add(-time.Hour))
+	w.process("person")
+	track := w.asset(id).Tracks[0].ID
+	p := w.c.Cfg.Processors["describe"]
+	j, err := w.c.Claim(w.ctx, "hearthd", []core.Capability{{Name: "describe", Version: p.Version, ModelRev: p.ModelRev}})
+	w.ok(err)
+	if j == nil {
+		t.Fatal("no describe job")
+	}
+	token := "{{t:" + track + "}}"
+	w.ok(w.c.Complete(w.ctx, "hearthd", j.ID, j.Generation, []byte(`{"description_en":"`+token+` sits down.","description_uk":"`+token+` sits.","actions":[]}`), "describe/3", "m"))
+	read := func() (string, string) {
+		a := w.asset(id)
+		return a.Descriptions[0].Text, *a.Description
+	}
+	if full, short := read(); full != "A person sits down." || short != full {
+		t.Fatalf("%q %q", full, short)
+	}
+	var anna core.Entity
+	w.call("POST", "/api/v1/entities", map[string]any{"kind": "person", "name": "Anna"}, 200, &anna)
+	w.call("POST", "/api/v1/corrections/batch", map[string]any{"track_ids": []string{track}, "entity_id": anna.ID}, 200, nil)
+	if full, _ := read(); full != "Anna sits down." {
+		t.Fatalf("naming must change the old text: %q", full)
+	}
+	var indexed int
+	w.ok(w.c.DB.Read.QueryRow("SELECT count(*) FROM search_documents WHERE text LIKE '%Anna%'").Scan(&indexed))
+	if indexed != 0 {
+		t.Fatal("the search index must keep no names")
+	}
+	w.call("POST", "/api/v1/entities/"+anna.ID+"/forget", nil, 202, nil)
+	if full, _ := read(); full != "A person sits down." {
+		t.Fatalf("a forgotten name stayed: %q", full)
+	}
+}

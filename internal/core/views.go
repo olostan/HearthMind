@@ -142,7 +142,11 @@ func (c *Core) fillClip(ctx context.Context, lang string, k *clipRow) error {
 			return err
 		}
 		if d.Valid {
-			k.Description = &d.String
+			shown, err := c.render(ctx, x, cmpOr(lang, "en"), d.String, true)
+			if err != nil {
+				return err
+			}
+			k.Description = &shown
 		}
 	}
 	return nil
@@ -376,6 +380,17 @@ func (c *Core) Asset(ctx context.Context, id, lang string) (AssetDetail, error) 
 		}, `SELECT d.id,d.language,d.text,d.model,d.actions FROM clip_descriptions d JOIN processor_runs r ON r.id=d.run_id AND r.status='current'
 			WHERE d.asset_id=? ORDER BY d.language`, id); err != nil {
 			return out, err
+		}
+		for i := range out.Descriptions {
+			d := &out.Descriptions[i]
+			if d.Text, err = c.render(ctx, x, d.Language, d.Text, true); err != nil {
+				return out, err
+			}
+			for j := range d.Actions {
+				if d.Actions[j].Action, err = c.render(ctx, x, d.Language, d.Actions[j].Action, true); err != nil {
+					return out, err
+				}
+			}
 		}
 	}
 	err = each(ctx, x, func(r *sql.Rows) error {
