@@ -509,8 +509,6 @@ func (s *Server) Handler() http.Handler {
 	})
 	h("GET /api/v1/tracks/{id}/picture", func(w http.ResponseWriter, r *http.Request, _ session) (any, error) {
 		picture, err := c.PictureJPEG(ctx(r), id(r))
-		// Logged so that "pictures do not show" can be told apart from "never asked for".
-		slog.Info("picture", "bytes", len(picture), "ok", err == nil, "lan", r.TLS != nil, "agent", r.UserAgent())
 		if err != nil {
 			return nil, err
 		}

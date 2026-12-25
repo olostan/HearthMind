@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 	"image/jpeg"
+	"net/http"
 	"testing"
 	"time"
 
@@ -26,7 +27,15 @@ func TestNamingSeveralPeopleAtOnceFromTheirPictures(t *testing.T) {
 		res := perceived("person")
 		var frame bytes.Buffer
 		w.ok(jpeg.Encode(&frame, image.NewGray(image.Rect(0, 0, 640, 360)), nil))
-		w.call("PUT", fmt.Sprintf("/internal/v1/jobs/%s/artifacts/kf.jpg?generation=%d", j.ID, j.Generation), frame.String(), 201, nil)
+		req, err := http.NewRequest("PUT", fmt.Sprintf("%s/internal/v1/jobs/%s/artifacts/kf.jpg?generation=%d", w.srv.URL, j.ID, j.Generation), &frame)
+		w.ok(err)
+		req.Header.Set("Authorization", "Bearer "+w.token)
+		resp, err := w.http.Do(req)
+		w.ok(err)
+		resp.Body.Close()
+		if resp.StatusCode != 201 {
+			t.Fatalf("upload: %d", resp.StatusCode)
+		}
 		res["keyframes"] = []any{map[string]any{"name": "kf.jpg", "t_ms": 0, "reason": "track_start"}}
 		res["artifacts"] = []any{map[string]any{"name": "kf.jpg", "kind": "keyframe", "t_ms": 0}}
 		w.complete(j, res, 200)
