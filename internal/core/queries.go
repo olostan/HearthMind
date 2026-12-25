@@ -37,6 +37,8 @@ type ReviewItem struct {
 	CameraName string        `json:"camera_name"`
 	Candidates []IdentityRef `json:"candidates"`
 	Picture    *Picture      `json:"picture"`
+	// Group is shared by sightings that look like the same subject.
+	Group string `json:"group"`
 }
 
 // ReviewQueue lists recent people and pets nobody has confirmed.
@@ -56,7 +58,7 @@ func (c *Core) ReviewQueue(ctx context.Context) ([]ReviewItem, error) {
 		JOIN cameras c ON c.id=a.camera_id AND c.p_identity=1 AND c.p_analysis=1
 		WHERE a.state='available' AND COALESCE(t.corrected_category,t.category) IN ('person','cat','dog')
 		AND NOT EXISTS(SELECT 1 FROM identity_hypotheses h WHERE h.track_id=t.id AND h.status='current' AND h.method='correction')
-		ORDER BY a.start_at DESC,t.start_ms LIMIT 60`)
+		ORDER BY a.start_at DESC,t.start_ms LIMIT 300`)
 	if err != nil {
 		return nil, err
 	}
@@ -69,6 +71,9 @@ func (c *Core) ReviewQueue(ctx context.Context) ([]ReviewItem, error) {
 		} else if !errors.Is(err, ErrNotFound) {
 			return nil, err
 		}
+	}
+	if err := c.group(ctx, out); err != nil {
+		return nil, err
 	}
 	return out, nil
 }

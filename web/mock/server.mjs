@@ -41,7 +41,7 @@ function fresh() {
       coverage: null, unsupported: null, proposal: null } }] }],
     subscriptions: [], preferences: { quiet_from: '22:00', quiet_to: '08:00', muted: [], digest_time: '' },
     cloud: { configured: true, enabled: false, provider: 'api.example.test', model: 'mock-router' }, dispatches: [], reprocess: [], uploads: [],
-    review: [{ track_id: 't2', asset_id: 'a2', category: 'dog', start: clips[1].start, camera_name: 'Yard', candidates: [{ entity_id: 'e2', name: 'Rex', confidence: 0.41, certainty: 'possible' }], picture: { x: 0.2, y: 0.2, w: 0.3, h: 0.5 } }],
+    review: [{ track_id: 't2', asset_id: 'a2', category: 'dog', start: clips[1].start, camera_name: 'Yard', candidates: [{ entity_id: 'e2', name: 'Rex', confidence: 0.41, certainty: 'possible' }], picture: { x: 0.2, y: 0.2, w: 0.3, h: 0.5 }, group: '' }],
     subscribers: new Set(),
   };
 }

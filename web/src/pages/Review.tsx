@@ -10,6 +10,9 @@ import { AFFECTED } from './Clip';
 
 type Name = (ids: string[], entity: string | null) => void;
 
+// A group is named only as far as it is on screen; the rest appears afterwards.
+const SHOWN = 12;
+
 const fits = (item: ReviewItem, e: Entity) => (item.category === 'person' ? e.kind !== 'pet' : e.kind === 'pet');
 
 /** The person cut out of one saved frame of the clip, with a small margin. */
@@ -50,41 +53,66 @@ function Item({ item, entities, name, busy, selected, toggle }: {
 
 function Queue({ items, entities }: { items: ReviewItem[]; entities: Entity[] }) {
   const { t } = useI18n();
-  // Suggested pictures start selected and the rest do not; this holds the exceptions.
+  // Grouped pictures start selected and single ones do not; this holds the exceptions.
   const [flipped, setFlipped] = useState<ReadonlySet<string>>(new Set());
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const send = useAction((v: { ids: string[]; entity: string | null }) =>
     api('/corrections/batch', { method: 'POST', body: { track_ids: v.ids, entity_id: v.entity } }), AFFECTED);
   const name: Name = (ids, entity) => send.mutate({ ids, entity });
   const suggestion = (i: ReviewItem) => entities.find((e) => e.id === i.candidates[0]?.entity_id && fits(i, e));
-  const selected = (i: ReviewItem) => Boolean(suggestion(i)) !== flipped.has(i.track_id);
+  const unsuggested = items.filter((i) => !suggestion(i));
+  const groups = [...new Set(unsuggested.map((i) => i.group).filter(Boolean))]
+    .map((key) => ({ key, members: unsuggested.filter((i) => i.group === key) }))
+    .filter((g) => g.members.length > 1);
+  const grouped = new Set(groups.flatMap((g) => g.members.map((i) => i.track_id)));
+  const singles = unsuggested.filter((i) => !grouped.has(i.track_id));
+  const selected = (i: ReviewItem) => (Boolean(suggestion(i)) || grouped.has(i.track_id)) !== flipped.has(i.track_id);
   const toggle = (id: string) => setFlipped((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; });
   const cards = (list: ReviewItem[]) => <ul className="plain grid people">
     {list.map((i) => <Item key={i.track_id} item={i} entities={entities} name={name} busy={send.isPending}
       selected={selected(i)} toggle={() => toggle(i.track_id)} />)}
   </ul>;
-  const rest = items.filter((i) => !suggestion(i));
-  const chosen = rest.filter(selected);
+  const visible = (key: string, list: ReviewItem[]) => (expanded.has(key) ? list : list.slice(0, SHOWN));
+  const more = (key: string, list: ReviewItem[]) => visible(key, list).length < list.length &&
+    <button type="button" onClick={() => setExpanded((s) => new Set(s).add(key))}>{t('review.showAll', { n: list.length })}</button>;
+  const choices = (chosen: ReviewItem[], label: string) => <div className="row bulk" role="group" aria-label={label}>
+    <strong>{label}</strong>
+    {entities.filter((e) => chosen.length > 0 && chosen.every((i) => fits(i, e))).map((e) =>
+      <button key={e.id} type="button" disabled={send.isPending} onClick={() => name(chosen.map((i) => i.track_id), e.id)}>{e.name}</button>)}
+    <button type="button" disabled={send.isPending || chosen.length === 0} onClick={() => name(chosen.map((i) => i.track_id), null)}>{t('review.keepUnknown')}</button>
+  </div>;
+  const chosenSingles = singles.filter(selected);
   return <>
     <ActionStatus m={send} ok={t('correct.saved')} />
     {entities.map((e) => {
       const group = items.filter((i) => suggestion(i)?.id === e.id);
       if (group.length === 0) return null;
-      const ids = group.filter(selected).map((i) => i.track_id);
+      const shown = visible(e.id, group);
+      const ids = shown.filter(selected).map((i) => i.track_id);
       return <section key={e.id} aria-label={t('review.looks', { name: e.name })}>
         <h2>{t('review.looks', { name: e.name })}</h2>
         <button type="button" className="primary" disabled={send.isPending || ids.length === 0} onClick={() => name(ids, e.id)}>
           {t('review.confirm', { n: ids.length, name: e.name })}
         </button>
-        {cards(group)}
+        {cards(shown)}
+        {more(e.id, group)}
       </section>;
     })}
-    {chosen.length > 0 && <div className="row bulk" role="group" aria-label={t('review.selected', { n: chosen.length })}>
-      <strong>{t('review.selected', { n: chosen.length })}</strong>
-      {entities.filter((e) => chosen.every((i) => fits(i, e))).map((e) =>
-        <button key={e.id} type="button" disabled={send.isPending} onClick={() => name(chosen.map((i) => i.track_id), e.id)}>{e.name}</button>)}
-      <button type="button" disabled={send.isPending} onClick={() => name(chosen.map((i) => i.track_id), null)}>{t('review.keepUnknown')}</button>
-    </div>}
-    {cards(rest)}
+    {groups.map((g, n) => {
+      const shown = visible(g.key, g.members);
+      const title = t('review.group', { n: n + 1, count: g.members.length });
+      return <section key={g.key} aria-label={title}>
+        <h2>{title}</h2>
+        {choices(shown.filter(selected), t('review.selected', { n: shown.filter(selected).length }))}
+        {cards(shown)}
+        {more(g.key, g.members)}
+      </section>;
+    })}
+    {singles.length > 0 && <section aria-label={t('review.singles')}>
+      <h2>{t('review.singles')}</h2>
+      {chosenSingles.length > 0 && choices(chosenSingles, t('review.selected', { n: chosenSingles.length }))}
+      {cards(singles)}
+    </section>}
   </>;
 }
 
