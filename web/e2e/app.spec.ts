@@ -113,9 +113,9 @@ test('a sighting with nobody in it is dismissed in one tap', async ({ page }) =>
 });
 
 test('the video shows who is where, and can be told not to', async ({ page }) => {
-  await login(page, '/clips/a2');
+  await login(page, '/clips/a1');
   await page.locator('video').evaluate((v: HTMLVideoElement) => { Object.defineProperty(v, 'currentTime', { value: 2, writable: true }); v.dispatchEvent(new Event('timeupdate')); });
-  await expect(page.locator('.overlay text')).toHaveText('Rex?');
+  await expect(page.locator('.overlay text')).toHaveText('Alex');
   await page.getByRole('checkbox', { name: 'Show names on the video' }).uncheck();
   await expect(page.locator('.overlay text')).toHaveCount(0);
 });
