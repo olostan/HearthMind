@@ -76,6 +76,14 @@ test('a child taken for a dog is corrected in one tap', async ({ page }) => {
   await expect(page.getByRole('checkbox', { name: /^Person/ })).toBeVisible();
 });
 
+test('a picture that failed to load is asked for again', async ({ page }) => {
+  let failed = 0;
+  await page.route('**/tracks/*/picture', (route) => (failed++ === 0 ? route.abort() : route.continue()));
+  await login(page, '/review');
+  await page.locator('.crop').first().scrollIntoViewIfNeeded();
+  await expect.poll(() => page.locator('.crop img').first().evaluate((e: HTMLImageElement) => e.naturalWidth), { timeout: 10_000 }).toBeGreaterThan(0);
+});
+
 test('review can leave a subject unknown', async ({ page }) => {
   await login(page, '/review');
   await page.getByRole('button', { name: 'Leave unknown' }).click();
