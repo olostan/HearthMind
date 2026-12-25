@@ -77,6 +77,56 @@ func compatible(entityKind, embeddingKind, category string) bool {
 // says "confirmed", keeps unknown as an answer, and requires a margin over the
 // second candidate.
 func (c *Core) match(ctx context.Context, t q, trackID string) error {
+	samples, err := enrolled(ctx, t)
+	if err != nil {
+		return err
+	}
+	return c.matchAgainst(ctx, t, trackID, samples)
+}
+
+type sample struct {
+	entity, entityKind, kind, rev, track string
+	vec                                  []float32
+}
+
+func enrolled(ctx context.Context, t q) ([]sample, error) {
+	var out []sample
+	err := each(ctx, t, func(r *sql.Rows) error {
+		var s sample
+		var b []byte
+		err := r.Scan(&s.entity, &s.entityKind, &s.kind, &s.rev, &s.track, &b)
+		s.vec = decodeVec(b)
+		out = append(out, s)
+		return err
+	}, `SELECT e.id,e.kind,s.kind,s.model_rev,s.track_id,s.vec FROM identity_samples s JOIN entities e ON e.id=s.entity_id
+		WHERE e.status='active' AND e.no_identify=0`)
+	return out, err
+}
+
+// recheck re-evaluates every recent track after the samples changed.
+func (c *Core) recheck(ctx context.Context, t q) error {
+	var ids []string
+	if err := each(ctx, t, func(r *sql.Rows) error {
+		var s string
+		err := r.Scan(&s)
+		ids = append(ids, s)
+		return err
+	}, "SELECT DISTINCT track_id FROM track_embeddings WHERE created_at>=?", c.now()-7*86_400_000); err != nil {
+		return err
+	}
+	samples, err := enrolled(ctx, t)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if err := c.matchAgainst(ctx, t, id, samples); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (c *Core) matchAgainst(ctx context.Context, t q, trackID string, samples []sample) error {
 	var manual int
 	if err := t.QueryRowContext(ctx, "SELECT count(*) FROM identity_hypotheses WHERE track_id=? AND status='current' AND method='correction'", trackID).Scan(&manual); err != nil {
 		return err
@@ -108,27 +158,25 @@ func (c *Core) match(ctx context.Context, t q, trackID string) error {
 		entity, kind string
 		score        float64
 	}
+	rejected := map[string]bool{}
+	if err := each(ctx, t, func(r *sql.Rows) error {
+		var id sql.NullString
+		err := r.Scan(&id)
+		rejected[id.String] = true
+		return err
+	}, "SELECT entity_id FROM identity_hypotheses WHERE track_id=? AND status='rejected'", trackID); err != nil {
+		return err
+	}
 	best := map[string]cand{}
-	for _, m := range mine {
-		err := each(ctx, t, func(r *sql.Rows) error {
-			var id, kind string
-			var b []byte
-			if err := r.Scan(&id, &kind, &b); err != nil {
-				return err
+	for _, e := range mine {
+		for _, s := range samples {
+			if s.kind != e.kind || s.rev != e.rev || s.track == trackID || rejected[s.entity] || !compatible(s.entityKind, e.kind, category) {
+				continue
 			}
-			if !compatible(kind, m.kind, category) {
-				return nil
+			key := s.entity + "/" + e.kind
+			if v := cosine(e.vec, s.vec); v > best[key].score {
+				best[key] = cand{s.entity, e.kind, v}
 			}
-			if s := cosine(m.vec, decodeVec(b)); s > best[id+"/"+m.kind].score {
-				best[id+"/"+m.kind] = cand{id, m.kind, s}
-			}
-			return nil
-		}, `SELECT e.id,e.kind,s.vec FROM identity_samples s JOIN entities e ON e.id=s.entity_id
-			WHERE e.status='active' AND e.no_identify=0 AND s.kind=? AND s.model_rev=? AND s.track_id<>?
-			AND NOT EXISTS(SELECT 1 FROM identity_hypotheses h WHERE h.track_id=? AND h.entity_id=e.id AND h.status='rejected')`,
-			m.kind, m.rev, trackID, trackID)
-		if err != nil {
-			return err
 		}
 	}
 	// Face beats appearance; scores of different kinds are not comparable.
@@ -144,36 +192,59 @@ func (c *Core) match(ctx context.Context, t q, trackID string) error {
 		}
 	}
 	sort.Slice(list, func(i, j int) bool { return list[i].score > list[j].score })
+	var next []hypothesis
+	if len(list) > 0 {
+		th := c.Cfg.Identity
+		likely, possible := th.LikelyBody, th.PossibleBody
+		if list[0].kind == "face" {
+			likely, possible = th.LikelyFace, th.PossibleFace
+		}
+		margin := 1.0
+		if len(list) > 1 {
+			margin = list[0].score - list[1].score
+		}
+		for i, v := range list {
+			if i >= 3 || v.score < possible {
+				break
+			}
+			certainty := "possible"
+			// Clothing-based appearance of a person never exceeds "possible".
+			if i == 0 && v.score >= likely && margin >= th.Margin && v.kind != "body" {
+				certainty = "likely"
+			}
+			next = append(next, hypothesis{v.entity, certainty, v.kind, v.score})
+		}
+	}
+	var current []hypothesis
+	if err := each(ctx, t, func(r *sql.Rows) error {
+		var h hypothesis
+		var id sql.NullString
+		err := r.Scan(&id, &h.certainty, &h.method, &h.score)
+		h.entity = id.String
+		current = append(current, h)
+		return err
+	}, "SELECT entity_id,certainty,method,score FROM identity_hypotheses WHERE track_id=? AND status='current' ORDER BY score DESC", trackID); err != nil {
+		return err
+	}
+	// Unchanged suggestions are not rewritten, so re-checking does not grow history.
+	if slices.Equal(current, next) {
+		return nil
+	}
 	if err := exec(ctx, t, "UPDATE identity_hypotheses SET status='superseded' WHERE track_id=? AND status='current'", trackID); err != nil {
 		return err
 	}
-	if len(list) == 0 {
-		return nil
-	}
-	th := c.Cfg.Identity
-	likely, possible := th.LikelyBody, th.PossibleBody
-	if list[0].kind == "face" {
-		likely, possible = th.LikelyFace, th.PossibleFace
-	}
-	margin := 1.0
-	if len(list) > 1 {
-		margin = list[0].score - list[1].score
-	}
-	for i, v := range list {
-		if i >= 3 || v.score < possible {
-			break
-		}
-		certainty := "possible"
-		// Clothing-based appearance of a person never exceeds "possible".
-		if i == 0 && v.score >= likely && margin >= th.Margin && v.kind != "body" {
-			certainty = "likely"
-		}
+	for _, h := range next {
 		if err := exec(ctx, t, "INSERT INTO identity_hypotheses(id,track_id,entity_id,score,certainty,method,created_at) VALUES(?,?,?,?,?,?,?)",
-			NewID(), trackID, v.entity, v.score, certainty, v.kind, c.now()); err != nil {
+			NewID(), trackID, h.entity, h.score, h.certainty, h.method, c.now()); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+type hypothesis struct {
+	entity, certainty, method string
+	score                     float64
 }
 
 func (c *Core) applyIdentify(ctx context.Context, t q, l leased, runID string, r *IdentifyResult) error {
@@ -236,11 +307,66 @@ type Correction struct {
 // Correct records an authorised correction as a new revision. The detector's
 // output and the evidence stay untouched; dependants are recomputed.
 func (c *Core) Correct(ctx context.Context, userID string, in Correction) (string, error) {
-	id := NewID()
-	var assetID string
+	ids, err := c.correctAll(ctx, userID, []Correction{in})
+	if err != nil {
+		return "", err
+	}
+	return ids[0], nil
+}
+
+// NameTracks gives several tracks the same answer (nil means "unknown").
+func (c *Core) NameTracks(ctx context.Context, userID string, trackIDs []string, entityID *string) error {
+	if len(trackIDs) == 0 || len(trackIDs) > 200 {
+		return invalid("between 1 and 200 tracks")
+	}
+	in := make([]Correction, len(trackIDs))
+	for i, id := range trackIDs {
+		in[i] = Correction{Type: "identity", TrackID: id, EntityID: entityID}
+	}
+	_, err := c.correctAll(ctx, userID, in)
+	return err
+}
+
+func (c *Core) correctAll(ctx context.Context, userID string, in []Correction) ([]string, error) {
+	var ids []string
+	assets := map[string]string{} // asset -> camera
 	err := c.tx(ctx, func(t *sql.Tx) error {
+		for _, one := range in {
+			id, assetID, camID, err := c.correct(ctx, t, userID, one)
+			if err != nil {
+				return err
+			}
+			ids = append(ids, id)
+			assets[assetID] = camID
+		}
+		// New samples may change who other recent unknown tracks look like.
+		if err := c.recheck(ctx, t); err != nil {
+			return err
+		}
+		for assetID, camID := range assets {
+			if err := c.emit(ctx, t, "asset.updated", assetID, camID); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	for assetID := range assets {
+		if err := c.Reproject(ctx, assetID); err != nil {
+			return nil, err
+		}
+	}
+	return ids, nil
+}
+
+func (c *Core) correct(ctx context.Context, t q, userID string, in Correction) (id, assetID, camID string, _ error) {
+	id = NewID()
+	fail := func(err error) (string, string, string, error) { return "", "", "", err }
+	err := func() error {
 		var revision int
-		var camID, category, runID string
+		var category, runID string
 		err := t.QueryRowContext(ctx, `SELECT t.revision,t.asset_id,a.camera_id,COALESCE(t.corrected_category,t.category),t.run_id
 			FROM tracks t JOIN media_assets a ON a.id=t.asset_id JOIN processor_runs r ON r.id=t.run_id
 			WHERE t.id=? AND r.status='current'`, in.TrackID).Scan(&revision, &assetID, &camID, &category, &runID)
@@ -351,27 +477,12 @@ func (c *Core) Correct(ctx context.Context, userID string, in Correction) (strin
 			id, userID, in.Type, in.TrackID, revision, js(in), c.now()); err != nil {
 			return err
 		}
-		// New samples may change who other recent unknown tracks look like.
-		var others []string
-		if err := each(ctx, t, func(r *sql.Rows) error {
-			var s string
-			err := r.Scan(&s)
-			others = append(others, s)
-			return err
-		}, "SELECT DISTINCT track_id FROM track_embeddings WHERE track_id<>? AND created_at>=?", in.TrackID, c.now()-7*86_400_000); err != nil {
-			return err
-		}
-		for _, o := range others {
-			if err := c.match(ctx, t, o); err != nil {
-				return err
-			}
-		}
-		return c.emit(ctx, t, "asset.updated", assetID, camID)
-	})
+		return nil
+	}()
 	if err != nil {
-		return "", err
+		return fail(err)
 	}
-	return id, c.Reproject(ctx, assetID)
+	return id, assetID, camID, nil
 }
 
 // Forget removes a person's or pet's enrollment, vectors and every link to them,

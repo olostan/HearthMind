@@ -64,6 +64,12 @@ test('ask: unsupported is explicit and a correction needs confirmation', async (
   await expect(page.getByText('Correction saved.')).toBeVisible();
 });
 
+test('a suggested name is confirmed in one tap from the picture', async ({ page }) => {
+  await login(page, '/review');
+  await page.getByRole('button', { name: 'Confirm 1 as Rex' }).click();
+  await expect(page.getByText('Nothing needs review.')).toBeVisible();
+});
+
 test('review can leave a subject unknown', async ({ page }) => {
   await login(page, '/review');
   await page.getByRole('button', { name: 'Leave unknown' }).click();

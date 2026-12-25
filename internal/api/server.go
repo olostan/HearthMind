@@ -506,6 +506,31 @@ func (s *Server) Handler() http.Handler {
 	h("GET /api/v1/review", func(_ http.ResponseWriter, r *http.Request, _ session) (any, error) {
 		return list(c.ReviewQueue(ctx(r)))
 	})
+	h("GET /api/v1/tracks/{id}/picture", func(w http.ResponseWriter, r *http.Request, _ session) (any, error) {
+		vol, key, err := c.PictureFile(ctx(r), id(r))
+		if err != nil {
+			return nil, err
+		}
+		f, err := c.Files.Open(vol, key)
+		if err != nil {
+			return nil, err
+		}
+		defer f.Close()
+		w.Header().Set("Content-Type", "image/jpeg")
+		w.Header().Set("Cache-Control", "private, max-age=3600")
+		http.ServeContent(w, r, "", time.Time{}, f)
+		return nil, nil
+	})
+	h("POST /api/v1/corrections/batch", func(w http.ResponseWriter, r *http.Request, ses session) (any, error) {
+		var in struct {
+			TrackIDs []string `json:"track_ids"`
+			EntityID *string  `json:"entity_id"`
+		}
+		if err := body(w, r, &in); err != nil {
+			return nil, err
+		}
+		return map[string]any{}, c.NameTracks(ctx(r), ses.user.ID, in.TrackIDs, in.EntityID)
+	})
 	h("POST /api/v1/corrections", func(w http.ResponseWriter, r *http.Request, ses session) (any, error) {
 		var in core.Correction
 		if err := body(w, r, &in); err != nil {

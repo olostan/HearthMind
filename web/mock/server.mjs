@@ -41,7 +41,7 @@ function fresh() {
       coverage: null, unsupported: null, proposal: null } }] }],
     subscriptions: [], preferences: { quiet_from: '22:00', quiet_to: '08:00', muted: [], digest_time: '' },
     cloud: { configured: true, enabled: false, provider: 'api.example.test', model: 'mock-router' }, dispatches: [], reprocess: [], uploads: [],
-    review: [{ track_id: 't2', asset_id: 'a2', category: 'dog', start: clips[1].start, camera_name: 'Yard', candidates: [{ entity_id: 'e2', name: 'Rex', confidence: 0.41, certainty: 'possible' }] }],
+    review: [{ track_id: 't2', asset_id: 'a2', category: 'dog', start: clips[1].start, camera_name: 'Yard', candidates: [{ entity_id: 'e2', name: 'Rex', confidence: 0.41, certainty: 'possible' }], picture: { x: 0.2, y: 0.2, w: 0.3, h: 0.5 } }],
     subscribers: new Set(),
   };
 }
@@ -161,6 +161,8 @@ function api(req, res, url, body) {
       : fail(404, 'not_found', 'forgotten or unknown');
   }
   if (p === '/review') return list(db.review);
+  if (/^\/tracks\/\w+\/picture$/.test(p)) { res.writeHead(200, { 'Content-Type': 'image/svg+xml' }); return res.end('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="640" height="360" fill="#765"/></svg>'); }
+  if (p === '/corrections/batch') { db.corrections.push(body); db.review = db.review.filter((r) => !body.track_ids.includes(r.track_id)); return send(200, {}); }
   if (p === '/corrections') { db.corrections.push(body); db.review = db.review.filter((r) => r.track_id !== body.track_id); return send(201, { id: 'k' + db.corrections.length }); }
   if (p === '/chat/sessions') return list(db.chats.map((c) => ({ id: c.id, created_at: c.created_at, title: c.turns[0].question })));
   if ((m = p.match(/^\/chat\/sessions\/(\w+)$/))) {

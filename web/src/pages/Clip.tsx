@@ -10,7 +10,7 @@ import { useSession } from '../Shell';
 import { Actions as ClaimedActions, Interactions, Revisions, Sounds } from '../components/clipextra';
 import { offset, percent } from '../lib/format';
 
-const AFFECTED = ['asset', 'timeline', 'review', 'episodes', 'episode', 'entity', 'entities', 'search', 'digest', 'state', 'revisions', 'coverage', 'chat-sessions'];
+export const AFFECTED = ['asset', 'timeline', 'review', 'episodes', 'episode', 'entity', 'entities', 'search', 'digest', 'state', 'revisions', 'coverage', 'chat-sessions'];
 
 export interface CorrectionBody { type: 'identity' | 'category' | 'reject_identity'; track_id: string; entity_id: string | null; category?: string; expected_revision?: number }
 export const useCorrection = () => useAction((body: CorrectionBody) => api('/corrections', { method: 'POST', body }), AFFECTED);

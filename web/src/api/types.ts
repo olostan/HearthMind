@@ -75,6 +75,7 @@ export interface Sample { id: string; kind: string; asset_id: string; start_ms: 
 export interface Restrictions { no_identify: boolean; no_routines: boolean }
 export interface ReviewItem {
   track_id: string; asset_id: string; category: string; start: string | null; camera_name: string; candidates: IdentityRef[];
+  picture: { x: number; y: number; w: number; h: number } | null;
 }
 export interface SearchItem { clip: Clip; snippet: string; source: 'description' | 'transcript' | 'label' | 'note' }
 export interface SearchResult extends List<SearchItem> { mode: 'hybrid' | 'lexical' }

@@ -1,50 +1,91 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router';
 import { api } from '../api/client';
 import type { Entity, List, ReviewItem } from '../api/types';
 import { EvidenceSheet, Identity, useCategory } from '../components/domain';
-import { ActionStatus, Field, Loaded, Page } from '../components/ui';
+import { ActionStatus, Loaded, Page, useAction } from '../components/ui';
 import { useI18n } from '../i18n';
-import { useCorrection } from './Clip';
+import { AFFECTED } from './Clip';
 
-function Item({ item, entities }: { item: ReviewItem; entities: Entity[] }) {
+type Name = (ids: string[], entity: string | null) => void;
+
+const fits = (item: ReviewItem, e: Entity) => (item.category === 'person' ? e.kind !== 'pet' : e.kind === 'pet');
+
+/** The person cut out of one saved frame of the clip, with a small margin. */
+function Picture({ item }: { item: ReviewItem }) {
+  const [aspect, setAspect] = useState(0);
+  const b = item.picture;
+  if (!b) return <span className="crop" />;
+  const x = Math.max(0, b.x - b.w * 0.1), y = Math.max(0, b.y - b.h * 0.1);
+  const w = Math.min(1 - x, b.w * 1.2), h = Math.min(1 - y, b.h * 1.2);
+  const ratio = aspect ? (w * aspect) / h : 3 / 4;
+  return <span className="crop" style={{ aspectRatio: ratio, width: `min(100%, ${Math.round(220 * ratio)}px)` }}>
+    <img src={`/api/v1/tracks/${item.track_id}/picture`} alt="" loading="lazy"
+      onLoad={(e) => setAspect(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight)}
+      style={{ width: `${100 / w}%`, left: `${(-x / w) * 100}%`, top: `${(-y / h) * 100}%` }} />
+  </span>;
+}
+
+function Item({ item, entities, name, busy, selected, toggle }: {
+  item: ReviewItem; entities: Entity[]; name: Name; busy: boolean; selected: boolean; toggle: () => void;
+}) {
   const { t, dateTime } = useI18n();
   const category = useCategory();
   const [watch, setWatch] = useState(false);
-  const correct = useCorrection();
-  const assign = (entity_id: string | null) => correct.mutate({ type: 'identity', track_id: item.track_id, entity_id });
-  return <li className="card">
-    <h2>{category(item.category)} · {item.camera_name}</h2>
-    <p>{dateTime(item.start)}</p>
-    <button type="button" onClick={() => setWatch(true)}>▶ {t('review.watch')}</button>
+  const label = `${category(item.category)} · ${item.camera_name} · ${dateTime(item.start)}`;
+  return <li className="card person">
+    <button type="button" className="shot" onClick={() => setWatch(true)} aria-label={`${t('review.watch')}: ${label}`}>
+      <Picture item={item} />
+    </button>
     {watch && <EvidenceSheet ev={{ asset_id: item.asset_id, start_ms: 0, end_ms: 0, camera_name: item.camera_name, time: item.start }} onClose={() => setWatch(false)} />}
-    {item.candidates.length > 0 && <>
-      <h3>{t('review.candidates')}</h3>
-      <ul className="plain row">{item.candidates.map((c, i) => <li key={i}>
-        {c.entity_id
-          ? <button type="button" onClick={() => assign(c.entity_id)}><Identity id={c} /></button>
-          : <Identity id={c} />}
-      </li>)}</ul>
-    </>}
-    <form className="row end" onSubmit={(e: FormEvent<HTMLFormElement>) => {
-      e.preventDefault();
-      assign(String(new FormData(e.currentTarget).get('entity')) || null);
-    }}>
-      <Field label={t('correct.who')}><select name="entity" required>
-        <option value="">—</option>
-        {entities.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-      </select></Field>
-      <button type="submit">{t('correct.apply')}</button>
-    </form>
-    <div className="row">
-      <button type="button" onClick={() => assign(null)}>{t('review.keepUnknown')}</button>
-      {item.candidates.filter((c) => c.entity_id && c.name).map((c) => <button key={c.entity_id} type="button"
-        onClick={() => { correct.mutate({ type: 'reject_identity', track_id: item.track_id, entity_id: c.entity_id }); }}>
-        {t('correct.reject', { name: c.name! })}
-      </button>)}
+    <label className="check"><input type="checkbox" checked={selected} onChange={toggle} /><span>{label}</span></label>
+    {item.candidates.map((c, i) => <Identity key={i} id={c} />)}
+    <div className="row names">
+      {entities.filter((e) => fits(item, e)).map((e) => <button key={e.id} type="button" disabled={busy} onClick={() => name([item.track_id], e.id)}>{e.name}</button>)}
+      <button type="button" className="link" disabled={busy} onClick={() => name([item.track_id], null)}>{t('review.keepUnknown')}</button>
     </div>
-    <ActionStatus m={correct} ok={t('correct.saved')} />
   </li>;
+}
+
+function Queue({ items, entities }: { items: ReviewItem[]; entities: Entity[] }) {
+  const { t } = useI18n();
+  // Suggested pictures start selected and the rest do not; this holds the exceptions.
+  const [flipped, setFlipped] = useState<ReadonlySet<string>>(new Set());
+  const send = useAction((v: { ids: string[]; entity: string | null }) =>
+    api('/corrections/batch', { method: 'POST', body: { track_ids: v.ids, entity_id: v.entity } }), AFFECTED);
+  const name: Name = (ids, entity) => send.mutate({ ids, entity });
+  const suggestion = (i: ReviewItem) => entities.find((e) => e.id === i.candidates[0]?.entity_id && fits(i, e));
+  const selected = (i: ReviewItem) => Boolean(suggestion(i)) !== flipped.has(i.track_id);
+  const toggle = (id: string) => setFlipped((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; });
+  const cards = (list: ReviewItem[]) => <ul className="plain grid people">
+    {list.map((i) => <Item key={i.track_id} item={i} entities={entities} name={name} busy={send.isPending}
+      selected={selected(i)} toggle={() => toggle(i.track_id)} />)}
+  </ul>;
+  const rest = items.filter((i) => !suggestion(i));
+  const chosen = rest.filter(selected);
+  return <>
+    <ActionStatus m={send} ok={t('correct.saved')} />
+    {entities.map((e) => {
+      const group = items.filter((i) => suggestion(i)?.id === e.id);
+      if (group.length === 0) return null;
+      const ids = group.filter(selected).map((i) => i.track_id);
+      return <section key={e.id} aria-label={t('review.looks', { name: e.name })}>
+        <h2>{t('review.looks', { name: e.name })}</h2>
+        <button type="button" className="primary" disabled={send.isPending || ids.length === 0} onClick={() => name(ids, e.id)}>
+          {t('review.confirm', { n: ids.length, name: e.name })}
+        </button>
+        {cards(group)}
+      </section>;
+    })}
+    {chosen.length > 0 && <div className="row bulk" role="group" aria-label={t('review.selected', { n: chosen.length })}>
+      <strong>{t('review.selected', { n: chosen.length })}</strong>
+      {entities.filter((e) => chosen.every((i) => fits(i, e))).map((e) =>
+        <button key={e.id} type="button" disabled={send.isPending} onClick={() => name(chosen.map((i) => i.track_id), e.id)}>{e.name}</button>)}
+      <button type="button" disabled={send.isPending} onClick={() => name(chosen.map((i) => i.track_id), null)}>{t('review.keepUnknown')}</button>
+    </div>}
+    {cards(rest)}
+  </>;
 }
 
 export function Review() {
@@ -53,8 +94,9 @@ export function Review() {
   const entities = useQuery({ queryKey: ['entities'], queryFn: () => api<List<Entity>>('/entities') });
   return <Page title={t('nav.review')}>
     <p>{t('review.intro')}</p>
-    <Loaded q={q}>{(l) => l.items.length === 0 ? <p>{t('review.empty')}</p> : <ul className="plain grid">
-      {l.items.map((i) => <Item key={i.track_id} item={i} entities={entities.data?.items ?? []} />)}
-    </ul>}</Loaded>
+    <Loaded q={entities}>{(people) => <>
+      {people.items.length === 0 && <p className="notice">{t('review.addFirst')} <Link to="/people">{t('nav.people')}</Link></p>}
+      <Loaded q={q}>{(l) => l.items.length === 0 ? <p>{t('review.empty')}</p> : <Queue items={l.items} entities={people.items} />}</Loaded>
+    </>}</Loaded>
   </Page>;
 }

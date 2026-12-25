@@ -3,6 +3,8 @@ package core
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
+	"errors"
 )
 
 type JobRow struct {
@@ -34,6 +36,7 @@ type ReviewItem struct {
 	Start      *string       `json:"start"`
 	CameraName string        `json:"camera_name"`
 	Candidates []IdentityRef `json:"candidates"`
+	Picture    *Picture      `json:"picture"`
 }
 
 // ReviewQueue lists recent people and pets nobody has confirmed.
@@ -53,7 +56,7 @@ func (c *Core) ReviewQueue(ctx context.Context) ([]ReviewItem, error) {
 		JOIN cameras c ON c.id=a.camera_id AND c.p_identity=1 AND c.p_analysis=1
 		WHERE a.state='available' AND COALESCE(t.corrected_category,t.category) IN ('person','cat','dog')
 		AND NOT EXISTS(SELECT 1 FROM identity_hypotheses h WHERE h.track_id=t.id AND h.status='current' AND h.method='correction')
-		ORDER BY a.start_at DESC LIMIT 50`)
+		ORDER BY a.start_at DESC,t.start_ms LIMIT 60`)
 	if err != nil {
 		return nil, err
 	}
@@ -61,8 +64,66 @@ func (c *Core) ReviewQueue(ctx context.Context) ([]ReviewItem, error) {
 		if out[i].Candidates, err = c.identities(ctx, c.DB.Read, out[i].TrackID); err != nil {
 			return nil, err
 		}
+		if p, _, _, err := c.picture(ctx, out[i].TrackID); err == nil {
+			out[i].Picture = &p
+		} else if !errors.Is(err, ErrNotFound) {
+			return nil, err
+		}
 	}
 	return out, nil
+}
+
+// Picture is where a track appears in one of its clip's saved frames, as
+// fractions of the frame.
+type Picture struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+	W float64 `json:"w"`
+	H float64 `json:"h"`
+}
+
+// picture picks the saved frame that shows a track largest and most clearly.
+func (c *Core) picture(ctx context.Context, trackID string) (best Picture, volume, key string, _ error) {
+	score := 0.0
+	err := each(ctx, c.DB.Read, func(r *sql.Rows) error {
+		var at int
+		var vol, rel, boxes string
+		if err := r.Scan(&at, &vol, &rel, &boxes); err != nil {
+			return err
+		}
+		var all []struct {
+			T     int     `json:"t_ms"`
+			X     float64 `json:"x"`
+			Y     float64 `json:"y"`
+			W     float64 `json:"w"`
+			H     float64 `json:"h"`
+			Score float64 `json:"score"`
+		}
+		if err := json.Unmarshal([]byte(boxes), &all); err != nil {
+			return err
+		}
+		for _, b := range all {
+			if s := b.W * b.H * b.Score; b.T == at && s > score {
+				score, best, volume, key = s, Picture{b.X, b.Y, b.W, b.H}, vol, rel
+			}
+		}
+		return nil
+	}, `SELECT d.t_ms,d.volume,d.rel_key,t.boxes FROM tracks t
+		JOIN processor_runs r ON r.id=t.run_id AND r.status='current'
+		JOIN media_assets a ON a.id=t.asset_id AND a.state='available'
+		JOIN cameras c ON c.id=a.camera_id AND c.p_identity=1 AND c.p_analysis=1
+		JOIN derived_files d ON d.run_id=t.run_id AND d.kind='keyframe'
+		WHERE t.id=?`, trackID)
+	if err == nil && key == "" {
+		err = ErrNotFound
+	}
+	return best, volume, key, err
+}
+
+// PictureFile is the frame behind a track's picture.
+func (c *Core) PictureFile(ctx context.Context, trackID string) (string, string, error) {
+	_, vol, key, err := c.picture(ctx, trackID)
+	return vol, key, err
 }
 
 type Sighting struct {

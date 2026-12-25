@@ -137,3 +137,10 @@ progress { width: 100%; max-width: 40rem; }
 .check-line { display: flex; gap: 1rem; justify-content: space-between; align-items: center; border-left: 4px solid var(--border); padding-left: .75rem; }
 .check-fail { border-left-color: #c0392b; } .check-warn { border-left-color: #b9770e; } .check-ok { border-left-color: #1e8449; }
 .button { display: inline-flex; align-items: center; min-height: 2.75rem; }
+
+.grid.people { grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr)); margin-top: 1rem; }
+.person .shot { display: flex; justify-content: center; width: 100%; padding: 0; border: 0; background: none; }
+.crop { display: block; position: relative; overflow: hidden; height: auto; min-height: 6rem; background: var(--border); border-radius: .5rem; }
+.crop img { position: absolute; max-width: none; height: auto; }
+.row.names { margin-top: .5rem; }
+.row.bulk { position: sticky; top: 0; z-index: 2; background: var(--surface); padding: .5rem 0; }
