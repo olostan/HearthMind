@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"sort"
 )
 
@@ -14,12 +15,114 @@ const (
 	groupBody = 0.70 // clothing and shape; only meaningful while clothes are the same
 	groupPet  = 0.75
 	bodyHours = 6
+
+	continueGap = 5_000   // ms: lost and found again in the same place
+	visitGap    = 600_000 // ms: still the same visit
 )
 
 type glimpse struct {
 	track, asset, category string
-	at, start, end         int64 // clip start, and the track within it
+	camera, who            string // who is the suggested identity, if any
+	at, start, end         int64  // clip start, and the track within it
+	boxes                  []box
 	face, body, pet        []float32
+}
+
+type box struct {
+	T int64   `json:"t_ms"`
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+	W float64 `json:"w"`
+	H float64 `json:"h"`
+}
+
+// covered is the shared area as a fraction of the smaller box.
+func covered(a, b box) float64 {
+	w := max(0, min(a.X+a.W, b.X+b.W)-max(a.X, b.X))
+	h := max(0, min(a.Y+a.H, b.Y+b.H)-max(a.Y, b.Y))
+	if s := min(a.W*a.H, b.W*b.H); s > 0 {
+		return w * h / s
+	}
+	return 0
+}
+
+// beside reports two different subjects: on screen together, in different
+// places. A tracker sometimes follows one body twice; those boxes coincide.
+func beside(a, b glimpse) bool {
+	if a.asset != b.asset || min(a.end, b.end)-max(a.start, b.start) <= 1000 {
+		return false
+	}
+	near, same := 0, 0
+	for _, p := range a.boxes {
+		for _, q := range b.boxes {
+			if max(p.T-q.T, q.T-p.T) <= 300 {
+				near++
+				if covered(p, q) >= 0.5 {
+					same++
+				}
+			}
+		}
+	}
+	return near == 0 || 2*same <= near
+}
+
+// continues reports that one sighting carries on where the other left off.
+func continues(a, b glimpse) bool {
+	if a.asset != b.asset || len(a.boxes) == 0 || len(b.boxes) == 0 {
+		return false
+	}
+	if a.start > b.start {
+		a, b = b, a
+	}
+	if min(a.end, b.end)-max(a.start, b.start) > 1000 {
+		return !beside(a, b)
+	}
+	return b.start-a.end <= continueGap && covered(a.boxes[len(a.boxes)-1], b.boxes[0]) >= 0.5
+}
+
+// visits returns a visit number per sighting: one subject coming and going in
+// front of one camera, to be named once. Like groups it is only a proposal.
+func visits(all []glimpse, like []int) []int {
+	of := make([]int, len(all))
+	members := make([][]int, len(all))
+	for i := range all {
+		of[i], members[i] = i, []int{i}
+	}
+	join := func(i, j int) {
+		a, b := of[i], of[j]
+		if a == b {
+			return
+		}
+		for _, x := range members[a] {
+			for _, y := range members[b] {
+				p, q := all[x], all[y]
+				if (p.category == "person") != (q.category == "person") || p.who != "" && q.who != "" && p.who != q.who || beside(p, q) {
+					return
+				}
+			}
+		}
+		for _, y := range members[b] {
+			of[y] = a
+		}
+		members[a], members[b] = append(members[a], members[b]...), nil
+	}
+	for i := range all {
+		for j := i + 1; j < len(all); j++ {
+			if continues(all[i], all[j]) {
+				join(i, j)
+			}
+		}
+	}
+	for i := range all {
+		for j := i + 1; j < len(all); j++ {
+			a, b := all[i], all[j]
+			apart := max(a.at+a.start, b.at+b.start) - min(a.at+a.end, b.at+b.end)
+			if a.camera == b.camera && apart <= visitGap && (a.who != "" && a.who == b.who || a.who == "" && b.who == "" && like[i] == like[j]) {
+				join(i, j)
+			}
+		}
+	}
+	return of
 }
 
 // affinity is how far above the grouping bar two sightings are, and whether
@@ -27,7 +130,7 @@ type glimpse struct {
 // two different subjects.
 func affinity(a, b glimpse) (margin float64, comparable, apart bool) {
 	if (a.category == "person") != (b.category == "person") ||
-		a.asset == b.asset && min(a.end, b.end)-max(a.start, b.start) > 1000 {
+		beside(a, b) {
 		return 0, false, true
 	}
 	switch {
@@ -91,15 +194,22 @@ func cluster(all []glimpse) []int {
 	return of
 }
 
-// group sets Group on the items that look like another item.
+// group sets Visit on every item, and Group on those that look like another.
 func (c *Core) group(ctx context.Context, items []ReviewItem) error {
 	all := make([]glimpse, len(items))
 	for i, v := range items {
 		g := &all[i]
 		g.track = v.TrackID
-		if err := c.DB.Read.QueryRowContext(ctx, `SELECT t.asset_id,COALESCE(t.corrected_category,t.category),COALESCE(a.start_at,0),t.start_ms,t.end_ms
+		if len(v.Candidates) > 0 && v.Candidates[0].EntityID != nil {
+			g.who = *v.Candidates[0].EntityID
+		}
+		var boxes string
+		if err := c.DB.Read.QueryRowContext(ctx, `SELECT t.asset_id,COALESCE(t.corrected_category,t.category),COALESCE(a.start_at,0),t.start_ms,t.end_ms,a.camera_id,t.boxes
 			FROM tracks t JOIN media_assets a ON a.id=t.asset_id WHERE t.id=?`, v.TrackID).
-			Scan(&g.asset, &g.category, &g.at, &g.start, &g.end); err != nil {
+			Scan(&g.asset, &g.category, &g.at, &g.start, &g.end, &g.camera, &boxes); err != nil {
+			return err
+		}
+		if err := json.Unmarshal([]byte(boxes), &g.boxes); err != nil {
 			return err
 		}
 		if err := each(ctx, c.DB.Read, func(r *sql.Rows) error {
@@ -122,6 +232,9 @@ func (c *Core) group(ctx context.Context, items []ReviewItem) error {
 		}
 	}
 	of := cluster(all)
+	for i, k := range visits(all, of) {
+		items[i].Visit = all[k].track
+	}
 	size := map[int]int{}
 	for _, g := range of {
 		size[g]++

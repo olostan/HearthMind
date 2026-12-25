@@ -44,6 +44,8 @@ type ReviewItem struct {
 	Picture    *Picture      `json:"picture"`
 	// Group is shared by sightings that look like the same subject.
 	Group string `json:"group"`
+	// Visit is shared by sightings that are one subject coming and going.
+	Visit string `json:"visit"`
 }
 
 // ReviewQueue lists recent people and pets nobody has confirmed.

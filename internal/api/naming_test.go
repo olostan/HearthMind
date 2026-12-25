@@ -158,7 +158,7 @@ func TestDescriptionsNameSubjectsWithWhatIsKnownWhenRead(t *testing.T) {
 		t.Fatal("no describe job")
 	}
 	token := "{{t:" + track + "}}"
-	w.ok(w.c.Complete(w.ctx, "hearthd", j.ID, j.Generation, []byte(`{"description_en":"`+token+` sits down.","description_uk":"`+token+` sits.","actions":[]}`), "describe/4", "m"))
+	w.ok(w.c.Complete(w.ctx, "hearthd", j.ID, j.Generation, []byte(`{"description_en":"`+token+` sits down.","description_uk":"`+token+` sits.","actions":[]}`), "describe/5", "m"))
 	read := func() (string, string) {
 		a := w.asset(id)
 		return a.Descriptions[0].Text, *a.Description

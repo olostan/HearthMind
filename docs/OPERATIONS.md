@@ -220,3 +220,8 @@ other, against what somebody named and against tracks recognised by face. An
 appearance match is only ever "possible" and is never itself a source for
 further matches. Suggestions are re-evaluated when somebody is named or a face
 is recognised.
+
+The review page shows one card per visit: sightings from one camera, at most ten
+minutes apart, with the same suggestion or look, or carrying on from the same
+spot in a clip. Two subjects on screen apart at once are never one visit. A visit
+is a proposal and is not stored; tap a picture to leave it out before naming.

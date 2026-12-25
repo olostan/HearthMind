@@ -222,7 +222,7 @@ func (c *Core) System(ctx context.Context, version string) (map[string]any, erro
 	}, nil
 }
 
-const describePrompt = `describe/4. You see ordered frames from one short home camera clip, each preceded by its time.
+const describePrompt = `describe/5. You see ordered frames from one short home camera clip, each preceded by its time.
 People and pets are outlined in yellow boxes labelled P1, P2 and so on. In descriptions and actions, refer to a
 boxed subject only by its label, for example "P1 sits down". The same individual may carry different labels at
 different times. Do not mention the boxes themselves.
@@ -309,19 +309,16 @@ func (c *Core) describeNow() bool {
 	return at >= from || at < to // spans midnight
 }
 
-// labelled repeats, next to the frames, which labels they show: without this a
-// small model tends to fall back to "a person".
-func labelled(numbers map[string]int) string {
+// labelled says, next to the frames, which labels each of them shows: without
+// this a small model tends to fall back to "a person", or to move a label.
+func labelled(numbers map[string]int, frames []string) string {
 	if len(numbers) == 0 {
 		return ""
 	}
-	tags := make([]string, len(numbers))
-	for i := range tags {
-		tags[i] = fmt.Sprintf("P%d", i+1)
-	}
-	return " The frames show these labelled subjects: " + strings.Join(tags, ", ") + ". Start each sentence about one of them" +
-		" with its label, for example \"" + tags[0] + " walks across the room.\" Never write \"a person\", \"a child\"," +
-		" \"a man\", \"a woman\" or \"someone\" for a subject that has a box."
+	return " Boxes per frame, in order: " + strings.Join(frames, "; ") + ". Start each sentence about a boxed subject" +
+		" with its label, for example \"P1 walks across the room.\" Never write \"a person\", \"a child\"," +
+		" \"a man\", \"a woman\" or \"someone\" for a subject that has a box. A label belongs only to the figure inside" +
+		" its box: anybody outside every box is \"another person\" and gets no label."
 }
 
 // DescribeOne runs at most one description job through the model gateway. It
@@ -353,7 +350,11 @@ func (c *Core) DescribeOne(ctx context.Context) (bool, error) {
 	if err != nil {
 		return release("tracks unavailable")
 	}
+	if err := c.onePerLabel(ctx, subjects); err != nil {
+		return release("tracks unavailable")
+	}
 	numbers := map[string]int{}
+	var frames []string
 	step := max(1, (len(job.Inputs)+7)/8)
 	for i := 0; i < len(job.Inputs) && len(call.Images) < 8; i += step {
 		in := job.Inputs[i]
@@ -372,8 +373,9 @@ func (c *Core) DescribeOne(ctx context.Context) (bool, error) {
 		}
 		f.Close()
 		call.Images = append(call.Images, models.Image{TimeMS: in.TMS, JPEG: markSubjects(b, in.TMS, subjects, numbers)})
+		frames = append(frames, fmt.Sprintf("frame %d: %s", len(call.Images), where(in.TMS, subjects, numbers)))
 	}
-	call.User += labelled(numbers)
+	call.User += labelled(numbers, frames)
 	if len(call.Images) == 0 {
 		return true, c.Fail(ctx, "hearthd", job.ID, job.Generation, "bad_input", "no keyframes")
 	}
@@ -413,7 +415,7 @@ func (c *Core) DescribeOne(ctx context.Context) (bool, error) {
 	case err != nil:
 		return true, c.Fail(ctx, "hearthd", job.ID, job.Generation, "transient", "model call failed or reply invalid")
 	}
-	if err := c.Complete(ctx, "hearthd", job.ID, job.Generation, []byte(js(res)), "describe/4", model); err != nil {
+	if err := c.Complete(ctx, "hearthd", job.ID, job.Generation, []byte(js(res)), "describe/5", model); err != nil {
 		if errors.Is(err, ErrInvalid) {
 			return true, c.Fail(ctx, "hearthd", job.ID, job.Generation, "transient", "model reply failed validation")
 		}

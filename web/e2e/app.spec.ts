@@ -84,6 +84,22 @@ test('a picture that failed to load is asked for again', async ({ page }) => {
   await expect.poll(() => page.locator('img.crop').first().evaluate((e: HTMLImageElement) => e.naturalWidth), { timeout: 10_000 }).toBeGreaterThan(0);
 });
 
+test('one visit is one card, and a wrong picture can be left out', async ({ page }) => {
+  await page.route('**/api/v1/review', async (route) => {
+    const res = await route.fetch();
+    const body = await res.json();
+    const one = body.items[0];
+    body.items = [one, { ...one, track_id: 't3' }];
+    await route.fulfill({ response: res, json: body });
+  });
+  await login(page, '/review');
+  await expect(page.getByRole('checkbox')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Picture 1' }).click();
+  await expect(page.getByRole('button', { name: 'Picture 2' })).toHaveAttribute('aria-pressed', 'false');
+  await page.getByRole('button', { name: 'Picture 2' }).click();
+  await expect(page.getByRole('button', { name: 'Confirm 1 as Rex' })).toBeEnabled();
+});
+
 test('review can leave a subject unknown', async ({ page }) => {
   await login(page, '/review');
   await page.getByRole('button', { name: 'Leave unknown' }).click();

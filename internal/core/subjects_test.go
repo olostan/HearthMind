@@ -28,6 +28,12 @@ func TestSubjectsAreNumberedOnFramesAndBoundToTracks(t *testing.T) {
 	if got := markSubjects(frame.Bytes(), 5000, s, numbers); !bytes.Equal(got, frame.Bytes()) {
 		t.Fatal("nobody there, frame must be untouched")
 	}
+	if w := where(1100, s, numbers); w != "P1 on the left" {
+		t.Fatal(w)
+	}
+	if apartAtOnce(s[0], s[0]) || apartAtOnce(s[0], s[1]) {
+		t.Fatal("one box, or no box, is not two places")
+	}
 	got := bindSubjects("[P1] waves at P7. P1 sits.", numbers)
 	if got != "{{t:aa}} waves at {{t:0}}. {{t:aa}} sits." {
 		t.Fatal(got)

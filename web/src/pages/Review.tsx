@@ -25,24 +25,41 @@ function Picture({ item }: { item: ReviewItem }) {
     onError={() => { if (tries < 4) setTimeout(() => setTries(tries + 1), 2000 * (tries + 1)); }} />;
 }
 
-function Item({ item, entities, name, people, busy, selected, toggle }: {
-  item: ReviewItem; entities: Entity[]; name: Name; people: People; busy: boolean; selected: boolean; toggle: () => void;
+// A visit is one subject coming and going: all its pictures are named at once.
+type Visit = ReviewItem[];
+
+// The picture shown large: a suggested one first, then the biggest.
+const clearest = (v: Visit) => v.reduce((best, i) => (area(i) > area(best) ? i : best));
+const area = (i: ReviewItem) => (i.candidates.length ? 1 : 0) + (i.picture ? i.picture.w * i.picture.h : 0);
+
+function Item({ visit, entities, name, people, busy, selected, toggle }: {
+  visit: Visit; entities: Entity[]; name: Name; people: People; busy: boolean; selected: (i: ReviewItem) => boolean; toggle: (ids: string[], on: boolean) => void;
 }) {
   const { t, dateTime } = useI18n();
   const category = useCategory();
-  const [watch, setWatch] = useState(false);
-  const label = `${category(item.category)} · ${item.camera_name} · ${dateTime(item.start)}`;
+  const item = clearest(visit);
+  const [watch, setWatch] = useState<ReviewItem | null>(null);
+  const first = visit.reduce((a, b) => ((b.start ?? '') < (a.start ?? '') ? b : a));
+  const label = `${category(item.category)} · ${item.camera_name} · ${dateTime(first.start)}`;
+  const chosen = visit.filter(selected).map((i) => i.track_id);
   return <li className="card person">
-    <button type="button" className="shot" onClick={() => setWatch(true)} aria-label={`${t('review.watch')}: ${label}`}>
+    <button type="button" className="shot" onClick={() => setWatch(item)} aria-label={`${t('review.watch')}: ${label}`}>
       <Picture item={item} />
     </button>
-    {watch && <EvidenceSheet ev={{ asset_id: item.asset_id, start_ms: 0, end_ms: 0, camera_name: item.camera_name, time: item.start }} onClose={() => setWatch(false)} />}
-    <label className="check"><input type="checkbox" checked={selected} onChange={toggle} /><span>{label}</span></label>
+    {watch && <EvidenceSheet ev={{ asset_id: watch.asset_id, start_ms: 0, end_ms: 0, camera_name: watch.camera_name, time: watch.start }} onClose={() => setWatch(null)} />}
+    <label className="check"><input type="checkbox" checked={chosen.length > 0} onChange={() => toggle(visit.map((i) => i.track_id), chosen.length === 0)} /><span>{label}</span></label>
+    {visit.length > 1 && <>
+      <p className="muted">{t('review.visit', { n: chosen.length, total: visit.length })}</p>
+      <div className="strip">
+        {visit.map((i, n) => <button key={i.track_id} type="button" aria-pressed={selected(i)} aria-label={t('review.picture', { n: n + 1 })}
+          onClick={() => toggle([i.track_id], !selected(i))}><Picture item={i} /></button>)}
+      </div>
+    </>}
     {item.candidates.map((c, i) => <Identity key={i} id={c} />)}
     <div className="row names">
-      {entities.filter((e) => fits(item, e)).map((e) => <button key={e.id} type="button" disabled={busy} onClick={() => name([item.track_id], e.id)}>{e.name}</button>)}
-      {item.category !== 'person' && <button type="button" disabled={busy} onClick={() => people([item.track_id])}>{t('review.isPerson')}</button>}
-      <button type="button" className="link" disabled={busy} onClick={() => name([item.track_id], null)}>{t('review.keepUnknown')}</button>
+      {entities.filter((e) => visit.every((i) => fits(i, e))).map((e) => <button key={e.id} type="button" disabled={busy || chosen.length === 0} onClick={() => name(chosen, e.id)}>{e.name}</button>)}
+      {item.category !== 'person' && <button type="button" disabled={busy || chosen.length === 0} onClick={() => people(chosen)}>{t('review.isPerson')}</button>}
+      <button type="button" className="link" disabled={busy || chosen.length === 0} onClick={() => name(chosen, null)}>{t('review.keepUnknown')}</button>
     </div>
   </li>;
 }
@@ -60,20 +77,29 @@ function Queue({ items, entities }: { items: ReviewItem[]; entities: Entity[] })
   const suggestion = (i: ReviewItem) => entities.find((e) => e.id === i.candidates[0]?.entity_id && fits(i, e));
   // Weak suggestions are not preselected: one tap must not confirm a guess.
   const sure = (i: ReviewItem) => Boolean(suggestion(i)) && (i.candidates[0]!.certainty === 'likely' || i.candidates[0]!.confidence >= 0.7);
-  const unsuggested = items.filter((i) => !suggestion(i));
-  const groups = [...new Set(unsuggested.map((i) => i.group).filter(Boolean))]
-    .map((key) => ({ key, members: unsuggested.filter((i) => i.group === key) }))
+  const visits: Visit[] = [...new Set(items.map((i) => i.visit || i.track_id))].map((k) => items.filter((i) => (i.visit || i.track_id) === k));
+  const nameOf = (v: Visit) => v.map(suggestion).find(Boolean);
+  const unsuggested = visits.filter((v) => !nameOf(v));
+  const groupOf = (v: Visit) => v.find((i) => i.group)?.group;
+  const groups = [...new Set(unsuggested.map(groupOf).filter(Boolean))]
+    .map((key) => ({ key: key!, members: unsuggested.filter((v) => groupOf(v) === key) }))
     .filter((g) => g.members.length > 1);
-  const grouped = new Set(groups.flatMap((g) => g.members.map((i) => i.track_id)));
-  const singles = unsuggested.filter((i) => !grouped.has(i.track_id));
-  const selected = (i: ReviewItem) => (sure(i) || grouped.has(i.track_id)) !== flipped.has(i.track_id);
-  const toggle = (id: string) => setFlipped((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; });
-  const cards = (list: ReviewItem[]) => <ul className="plain grid people">
-    {list.map((i) => <Item key={i.track_id} item={i} entities={entities} name={name} people={people} busy={send.isPending || correct.isPending}
-      selected={selected(i)} toggle={() => toggle(i.track_id)} />)}
+  const singles = unsuggested.filter((v) => !groups.some((g) => g.members.includes(v)));
+  // A visit starts selected when one of its pictures is a sure suggestion, or
+  // when it looks like something else; this holds the exceptions.
+  const preset = new Set(visits.filter((v) => v.some(sure) || (!nameOf(v) && !singles.includes(v))).flat().map((i) => i.track_id));
+  const selected = (i: ReviewItem) => preset.has(i.track_id) !== flipped.has(i.track_id);
+  const toggle = (ids: string[], on: boolean) => setFlipped((s) => {
+    const n = new Set(s);
+    for (const id of ids) if (preset.has(id) === on) n.delete(id); else n.add(id);
+    return n;
+  });
+  const cards = (list: Visit[]) => <ul className="plain grid people">
+    {list.map((v) => <Item key={v[0]!.track_id} visit={v} entities={entities} name={name} people={people} busy={send.isPending || correct.isPending}
+      selected={selected} toggle={toggle} />)}
   </ul>;
-  const visible = (key: string, list: ReviewItem[]) => (expanded.has(key) ? list : list.slice(0, SHOWN));
-  const more = (key: string, list: ReviewItem[]) => visible(key, list).length < list.length &&
+  const visible = (key: string, list: Visit[]) => (expanded.has(key) ? list : list.slice(0, SHOWN));
+  const more = (key: string, list: Visit[]) => visible(key, list).length < list.length &&
     <button type="button" onClick={() => setExpanded((s) => new Set(s).add(key))}>{t('review.showAll', { n: list.length })}</button>;
   const choices = (chosen: ReviewItem[], label: string) => <div className="row bulk" role="group" aria-label={label}>
     <strong>{label}</strong>
@@ -83,15 +109,15 @@ function Queue({ items, entities }: { items: ReviewItem[]; entities: Entity[] })
       <button type="button" disabled={correct.isPending} onClick={() => people(chosen.map((i) => i.track_id))}>{t('review.arePeople')}</button>}
     <button type="button" disabled={send.isPending || chosen.length === 0} onClick={() => name(chosen.map((i) => i.track_id), null)}>{t('review.keepUnknown')}</button>
   </div>;
-  const chosenSingles = singles.filter(selected);
+  const chosenSingles = singles.flat().filter(selected);
   return <>
     <ActionStatus m={send} ok={t('correct.saved')} />
     <ActionStatus m={correct} ok={t('correct.saved')} />
     {entities.map((e) => {
-      const group = items.filter((i) => suggestion(i)?.id === e.id);
+      const group = visits.filter((v) => nameOf(v)?.id === e.id);
       if (group.length === 0) return null;
       const shown = visible(e.id, group);
-      const ids = shown.filter(selected).map((i) => i.track_id);
+      const ids = shown.flat().filter(selected).map((i) => i.track_id);
       return <section key={e.id} aria-label={t('review.looks', { name: e.name })}>
         <h2>{t('review.looks', { name: e.name })}</h2>
         {cards(shown)}
@@ -105,12 +131,12 @@ function Queue({ items, entities }: { items: ReviewItem[]; entities: Entity[] })
     })}
     {groups.map((g, n) => {
       const shown = visible(g.key, g.members);
-      const title = t('review.group', { n: n + 1, count: g.members.length });
+      const title = t('review.group', { n: n + 1, count: g.members.flat().length });
       return <section key={g.key} aria-label={title}>
         <h2>{title}</h2>
         {cards(shown)}
         {more(g.key, g.members)}
-        {choices(shown.filter(selected), t('review.selected', { n: shown.filter(selected).length }))}
+        {choices(shown.flat().filter(selected), t('review.selected', { n: shown.flat().filter(selected).length }))}
       </section>;
     })}
     {singles.length > 0 && <section aria-label={t('review.singles')}>

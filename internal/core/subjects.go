@@ -10,6 +10,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
@@ -54,10 +55,75 @@ func (c *Core) subjects(ctx context.Context, assetID string) ([]subject, error) 
 	return out, err
 }
 
+// onePerLabel gives the pieces of one confirmed person or pet the same track,
+// hence the same label, so the model cannot describe them as two. Pieces that
+// are on screen apart at the same moment stay separate: one of them is wrong.
+func (c *Core) onePerLabel(ctx context.Context, subjects []subject) error {
+	first := map[string][]int{} // entity -> subjects already labelled by it
+	for i := range subjects {
+		var entity sql.NullString
+		err := c.DB.Read.QueryRowContext(ctx, `SELECT entity_id FROM identity_hypotheses
+			WHERE track_id=? AND status='current' AND method='correction'`, subjects[i].track).Scan(&entity)
+		if err != nil && err != sql.ErrNoRows {
+			return err
+		}
+		if !entity.Valid {
+			continue
+		}
+		together := false
+		for _, j := range first[entity.String] {
+			together = together || apartAtOnce(subjects[i], subjects[j])
+		}
+		first[entity.String] = append(first[entity.String], i)
+		if !together {
+			subjects[i].track = subjects[first[entity.String][0]].track
+		}
+	}
+	return nil
+}
+
+func apartAtOnce(a, b subject) bool {
+	for _, p := range a.boxes {
+		for _, q := range b.boxes {
+			if max(p.T-q.T, q.T-p.T) <= 300 && covered(box(p), box(q)) < 0.5 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// where says which labels one frame shows and on which side, so the model does
+// not move a label onto somebody who has no box.
+func where(at int64, subjects []subject, numbers map[string]int) string {
+	var out []string
+	for _, s := range subjects {
+		for _, b := range s.boxes {
+			n, ok := numbers[s.track]
+			if !ok || max(at, b.T)-min(at, b.T) > nearMS {
+				continue
+			}
+			side := "in the middle"
+			if x := b.X + b.W/2; x < 0.4 {
+				side = "on the left"
+			} else if x > 0.6 {
+				side = "on the right"
+			}
+			out = append(out, fmt.Sprintf("P%d %s", n, side))
+			break
+		}
+	}
+	if len(out) == 0 {
+		return "no boxes"
+	}
+	return strings.Join(out, ", ")
+}
+
+const nearMS = 200
+
 // markSubjects outlines, on one frame, everybody tracked at that moment.
 // numbers collects the tag given to each track across the frames of a clip.
 func markSubjects(frame []byte, at int64, subjects []subject, numbers map[string]int) []byte {
-	const nearMS = 200
 	img, err := jpeg.Decode(bytes.NewReader(frame))
 	if err != nil {
 		return frame

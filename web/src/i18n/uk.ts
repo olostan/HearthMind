@@ -43,6 +43,7 @@ export const uk: Record<Key, string> = {
   'episodes.merge': 'Об’єднати вибрані', 'episodes.merge.confirm': 'Об’єднати вибрані епізоди в один?', 'episodes.select': 'Вибрати епізод {when}', 'episodes.open': 'Подробиці',
   'review.isPerson': 'Це людина', 'review.arePeople': 'Це люди',
   'review.group': 'Група {n}: схоже, це хтось один ({count})', 'review.singles': 'Поодинокі', 'review.showAll': 'Показати всі {n}',
+  'review.visit': 'Один візит: фото {n} з {total}. Торкніться фото, щоб виключити його.', 'review.picture': 'Фото {n}',
   'review.looks': 'Схоже на: {name}', 'review.confirm': 'Підтвердити ({n}): {name}', 'review.selected': 'Вибрано: {n}', 'review.addFirst': 'Спочатку додайте родину, а потім натискайте ім’я під кожним фото.',
   'review.intro': 'Натисніть ім’я під кожним фото. Залишити невідомим — теж правильна відповідь.', 'review.empty': 'Нічого перевіряти.', 'review.keepUnknown': 'Залишити невідомим', 'review.watch': 'Переглянути',
   'people.add': 'Додати', 'people.kind': 'Тип', 'people.name': 'Ім’я', 'people.aliases': 'Інші імена (через кому)', 'people.empty': 'Ще нікого не зареєстровано.', 'people.sightings': 'Історія', 'people.noSightings': 'Появ не зафіксовано. Це не означає, що їх там ніколи не було.',
