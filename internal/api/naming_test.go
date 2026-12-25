@@ -3,9 +3,14 @@ package api_test
 import (
 	"bytes"
 	"fmt"
+	"github.com/olostan/HearthMind/internal/compute"
+	"github.com/olostan/HearthMind/internal/models"
 	"image"
 	"image/jpeg"
+	"io"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -180,5 +185,63 @@ func TestDescriptionsNameSubjectsWithWhatIsKnownWhenRead(t *testing.T) {
 	w.call("POST", "/api/v1/entities/"+anna.ID+"/forget", nil, 202, nil)
 	if full, _ := read(); full != "A person sits down." {
 		t.Fatalf("a forgotten name stayed: %q", full)
+	}
+}
+
+func TestDayStoryIsWrittenOnRequestAndForgetsWhatItMust(t *testing.T) {
+	w := newWorld(t)
+	w.camera("yard", "capture", "analysis", "identity", "describe")
+	start := w.now.Add(-time.Hour)
+	id := w.importClip("yard", start)
+	w.process("person")
+	track := w.asset(id).Tracks[0].ID
+	p := w.c.Cfg.Processors["describe"]
+	j, err := w.c.Claim(w.ctx, "hearthd", []core.Capability{{Name: "describe", Version: p.Version, ModelRev: p.ModelRev}})
+	w.ok(err)
+	w.ok(w.c.Complete(w.ctx, "hearthd", j.ID, j.Generation, []byte(`{"description_en":"{{t:`+track+`}} sits down.","description_uk":"x","actions":[]}`), "describe/5", "m"))
+	var anna core.Entity
+	w.call("POST", "/api/v1/entities", map[string]any{"kind": "person", "name": "Anna"}, 200, &anna)
+	w.call("POST", "/api/v1/corrections/batch", map[string]any{"track_ids": []string{track}, "entity_id": anna.ID}, 200, nil)
+
+	var asked []string
+	model := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/models" {
+			_, _ = rw.Write([]byte(`{"data":[{"id":"text"}]}`))
+			return
+		}
+		b, _ := io.ReadAll(r.Body)
+		asked = append(asked, string(b))
+		_, _ = rw.Write([]byte(`{"model":"text","choices":[{"message":{"content":"{\"text\":\"Anna sat down, Annabel did not.\"}"}}]}`))
+	}))
+	defer model.Close()
+	w.c.Gateway = &models.Gateway{URL: model.URL, Trusted: true, Resource: "llm", Compute: &compute.None{}}
+	w.c.Cfg.ModelServer.Story = "text"
+
+	date := start.In(w.c.Loc).Format(time.DateOnly)
+	w.call("POST", "/api/v1/digest/story", map[string]any{"date": "soon"}, 422, nil)
+	w.call("POST", "/api/v1/digest/story", map[string]any{"date": date}, 200, nil)
+	did, err := w.c.StoryOne(w.ctx)
+	w.ok(err)
+	if !did || len(asked) != 1 || !strings.Contains(asked[0], "Anna sits down.") {
+		t.Fatalf("want one call with named notes: %v %v", did, asked)
+	}
+	read := func() core.StoryView {
+		var d struct {
+			Story core.StoryView `json:"story"`
+		}
+		w.call("GET", "/api/v1/digest?date="+date, nil, 200, &d)
+		return d.Story
+	}
+	s := read()
+	if len(s.Paragraphs) != 1 || s.Paragraphs[0].Text != "Anna sat down, Annabel did not." || len(s.Paragraphs[0].Evidence) != 1 || s.State != "idle" {
+		t.Fatalf("%+v", s)
+	}
+	w.call("POST", "/api/v1/entities/"+anna.ID+"/forget", nil, 202, nil)
+	if got := read().Paragraphs[0].Text; got != "Someone sat down, Annabel did not." {
+		t.Fatalf("a forgotten name stayed: %q", got)
+	}
+	w.ok(w.c.Erase(w.ctx, "test", id))
+	if s := read(); len(s.Paragraphs) != 0 {
+		t.Fatalf("a story outlived its clip: %+v", s)
 	}
 }

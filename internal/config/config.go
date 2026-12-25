@@ -56,6 +56,8 @@ type ModelServer struct {
 	APIKeyFile string `yaml:"api_key_file"`
 	Chat       string `yaml:"chat_preset"`
 	Describe   string `yaml:"describe_preset"`
+	// Story writes daily stories from description text; empty uses Chat.
+	Story string `yaml:"story_preset"`
 	// DescribeHours limits descriptions to a daily "HH:MM-HH:MM" window in the
 	// configured timezone, for a model server that people also use. Empty: any time.
 	DescribeHours string `yaml:"describe_hours"`

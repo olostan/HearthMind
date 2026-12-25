@@ -93,7 +93,11 @@ export interface Pattern {
 export interface Insight {
   id: string; kind: string; title: string; body: string; confidence: number; created_at: string; evidence: Evidence[] | null;
 }
-export interface Digest { date: string; lines: Statement[]; coverage: CoverageSummary | null }
+export interface StoryPart { part: 'night' | 'morning' | 'afternoon' | 'evening'; from: string; to: string; text: string; evidence: Evidence[] }
+export interface Story {
+  paragraphs: StoryPart[]; written_at: string | null; clips_described: number; clips_total: number; state: 'idle' | 'writing' | 'failed';
+}
+export interface Digest { date: string; lines: Statement[]; coverage: CoverageSummary | null; story: Story }
 export interface NoteItem { name: string; quantity_text?: string }
 export type NoteKind = 'note' | 'bought' | 'ran_out' | 'receipt';
 export interface Note { id: string; kind: NoteKind; text: string; occurred_at: string | null; revision?: number; items?: NoteItem[] | null }

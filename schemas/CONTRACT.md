@@ -231,3 +231,7 @@ Answer      {session_id,mode:"deterministic"|"llm_routed"|"cloud_routed",intent,
 - `GET|PUT /topology` (PUT admin): `{items:[{from_camera,to_camera,min_seconds,max_seconds}]}`.
 - `GET /assets/{id}/media?original=1` (admin) returns the unmasked original of a masked camera.
 - SSE sends `event: resync` with `data: {"type":"resync"}` when the cursor is too old.
+
+`story/1` is produced inside `hearthd` from current English clip descriptions of
+one local day: it is idempotent on a fingerprint of that text, stores clip ids
+per paragraph, and never changes descriptions or evidence (ADR-0010).

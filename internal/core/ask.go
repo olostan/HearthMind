@@ -683,5 +683,9 @@ func (c *Core) Digest(ctx context.Context, date, lang string) (map[string]any, e
 		lines = append(lines, stmt("unknown", say(lang, "No recordings are available for this day.", "За цей день немає доступних записів.")))
 	}
 	cov, err := c.coverageSummary(ctx, lang, from, to)
-	return map[string]any{"date": day.Format(time.DateOnly), "lines": lines, "coverage": cov}, err
+	if err != nil {
+		return nil, err
+	}
+	story, err := c.Story(ctx, day.Format(time.DateOnly))
+	return map[string]any{"date": day.Format(time.DateOnly), "lines": lines, "coverage": cov, "story": story}, err
 }

@@ -244,7 +244,8 @@ function api(req, res, url, body) {
   if (p === '/patterns') return list([]);
   if (p === '/insights') return list(db.dismissed.has('i1') ? [] : [{ id: 'i1', kind: 'change', title: 'Later arrivals', body: 'Arrivals were later than usual this week.', confidence: 0.55, created_at: at(60), evidence: [evidence(db.clips[0])] }]);
   if ((m = p.match(/^\/insights\/(\w+)\/dismiss$/))) { db.dismissed.add(m[1]); return send(200, {}); }
-  if (p === '/digest') return send(200, { date: url.searchParams.get('date'), lines: [{ text: '3 recordings from 2 cameras.', origin: 'observed', confidence: null, evidence: [evidence(db.clips[0])] }], coverage: coverageSummary() });
+  if (p === '/digest/story') { db.storyAsked = true; return send(200, {}); }
+  if (p === '/digest') return send(200, { date: url.searchParams.get('date'), story: { paragraphs: db.storyAsked ? [{ part: 'morning', from: at(0), to: at(30), text: 'A quiet morning at home.', evidence: [evidence(db.clips[0])] }] : [], written_at: db.storyAsked ? at(60) : null, clips_described: 2, clips_total: 3, state: 'idle' }, lines: [{ text: '3 recordings from 2 cameras.', origin: 'observed', confidence: null, evidence: [evidence(db.clips[0])] }], coverage: coverageSummary() });
   if (p === '/notes' && req.method === 'GET') return list(db.notes);
   if (p === '/notes') { const n = { id: 'n' + (db.notes.length + 1), revision: 1, occurred_at: at(0), ...body }; db.notes.unshift(n); return send(201, n); }
   if ((m = p.match(/^\/notes\/(\w+)\/revise$/))) { const n = db.notes.find((x) => x.id === m[1]); Object.assign(n, body, { revision: n.revision + 1 }); return send(200, n); }

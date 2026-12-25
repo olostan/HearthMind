@@ -521,6 +521,10 @@ func serve(ctx context.Context, c *core.Core) error {
 			}
 		}
 	})
+	every(20*time.Second, "story", func(ctx context.Context) error {
+		_, err := c.StoryOne(ctx)
+		return err
+	})
 	every(10*time.Minute, "cognition", c.Cognize)
 	every(time.Minute, "export", c.SyncExport)
 	every(time.Minute, "backup", c.ScheduledBackup)

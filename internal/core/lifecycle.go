@@ -252,6 +252,7 @@ func (c *Core) Erase(ctx context.Context, actor, id string) error {
 			"DELETE FROM search_documents WHERE asset_id=?1",
 			"DELETE FROM transcripts WHERE asset_id=?1",
 			"DELETE FROM clip_descriptions WHERE asset_id=?1",
+			"DELETE FROM day_stories WHERE instr(paragraphs,?1)>0",
 			"DELETE FROM observations WHERE asset_id=?1",
 			"DELETE FROM tracks WHERE asset_id=?1", // cascades vectors, samples, hypotheses
 			"DELETE FROM derived_files WHERE asset_id=?1",

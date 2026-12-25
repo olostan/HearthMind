@@ -171,3 +171,10 @@ test('offline shows only the shell; no household data is cached', async ({ page,
   await expect(page.locator('.clip-row')).toHaveCount(0);
   await context.setOffline(false);
 });
+
+test('the day is told as a story on request', async ({ page }) => {
+  await login(page, '/');
+  await page.getByRole('button', { name: 'Write the story' }).click();
+  await expect(page.getByText('A quiet morning at home.')).toBeVisible();
+  await expect(page.getByText('2 of 3 recordings are described.')).toBeVisible();
+});

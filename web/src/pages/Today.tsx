@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { api } from '../api/client';
-import type { Belief, Digest, Insight, List, Overview, Pattern, State, System } from '../api/types';
+import type { Belief, Digest, Insight, List, Overview, Pattern, State, Story, System } from '../api/types';
 import { CoverageNote, EvidenceLinks, Statements } from '../components/domain';
 import { ActionStatus, Card, Loaded, Page, useAction } from '../components/ui';
 import { useI18n } from '../i18n';
@@ -24,10 +24,38 @@ function Beliefs({ title, items }: { title: string; items: Belief[] }) {
   </>;
 }
 
+/** The day told in a few paragraphs, with the clips behind each one folded away. */
+function DayStory({ date, story }: { date: string; story: Story }) {
+  const { t, dateTime } = useI18n();
+  const write = useAction(() => api('/digest/story', { method: 'POST', body: { date } }), ['digest']);
+  const clock = (iso: string) => iso.slice(11, 16);
+  return <div className="story">
+    {story.paragraphs.map((p) => <section key={p.part}>
+      <h3>{t(`story.${p.part}`)} <span className="muted">{clock(p.from)}–{clock(p.to)}</span></h3>
+      <p>{p.text}</p>
+      <details><summary>{t('story.clips', { n: p.evidence.length })}</summary><EvidenceLinks evidence={p.evidence} /></details>
+    </section>)}
+    {story.written_at
+      ? <p className="muted">{t('story.note', { when: dateTime(story.written_at) })}</p>
+      : <p>{date === today() ? t('story.noneToday') : t('story.none')}</p>}
+    <p className="muted">{t('story.covers', { n: story.clips_described, total: story.clips_total })}</p>
+    {story.state === 'writing' && <p role="status">{t('story.writing')}</p>}
+    {story.state === 'failed' && <p role="alert">{t('story.failed')}</p>}
+    {story.clips_described > 0 && <button type="button" disabled={write.isPending || story.state === 'writing'} onClick={() => write.mutate()}>
+      {story.written_at ? t('story.again') : t('story.write')}
+    </button>}
+    <ActionStatus m={write} />
+  </div>;
+}
+
 export function Today() {
   const { t, lang, dateTime } = useI18n();
   const [date, setDate] = useState(today());
-  const digest = useQuery({ queryKey: ['digest', date, lang], queryFn: () => api<Digest>(`/digest?date=${date}&language=${lang}`), enabled: !!date });
+  const digest = useQuery({
+    queryKey: ['digest', date, lang], queryFn: () => api<Digest>(`/digest?date=${date}&language=${lang}`), enabled: !!date,
+    // While a story is being written, look for it.
+    refetchInterval: (q) => (q.state.data?.story.state === 'writing' ? 5000 : false),
+  });
   const insights = useQuery({ queryKey: ['insights', lang], queryFn: () => api<List<Insight>>(`/insights?language=${lang}`) });
   const system = useQuery({ queryKey: ['system'], queryFn: () => api<System>('/system') });
   const state = useQuery({ queryKey: ['state'], queryFn: () => api<State>('/state') });
@@ -51,8 +79,11 @@ export function Today() {
         <Card title={t('today.digest')}>
           <label className="field"><span>{t('today.date')}</span><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
           <Loaded q={digest}>{(d) => <>
-            {d.lines.length === 0 ? <p>{t('today.noDigest')}</p> : <Statements items={d.lines} />}
-            {d.coverage && <CoverageNote c={d.coverage} />}
+            <DayStory date={date} story={d.story} />
+            <details><summary>{t('story.facts')}</summary>
+              {d.lines.length === 0 ? <p>{t('today.noDigest')}</p> : <Statements items={d.lines} />}
+              {d.coverage && <CoverageNote c={d.coverage} />}
+            </details>
           </>}</Loaded>
         </Card>
       </div>

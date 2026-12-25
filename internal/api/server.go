@@ -591,6 +591,15 @@ func (s *Server) Handler() http.Handler {
 	h("GET /api/v1/digest", func(_ http.ResponseWriter, r *http.Request, _ session) (any, error) {
 		return c.Digest(ctx(r), r.URL.Query().Get("date"), s.lang(r))
 	})
+	h("POST /api/v1/digest/story", func(w http.ResponseWriter, r *http.Request, _ session) (any, error) {
+		var in struct {
+			Date string `json:"date"`
+		}
+		if err := body(w, r, &in); err != nil {
+			return nil, err
+		}
+		return map[string]any{}, c.RequestStory(ctx(r), in.Date)
+	})
 	h("GET /api/v1/notes", func(_ http.ResponseWriter, r *http.Request, _ session) (any, error) {
 		return list(c.Notes(ctx(r), 100))
 	})
