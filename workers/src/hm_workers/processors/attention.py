@@ -1,4 +1,4 @@
-"""Deterministic geometry over tracks: interactions and attention windows (perceive@2).
+"""Deterministic geometry over tracks: interactions and attention windows (perceive@3).
 
 Everything here is a hypothesis from 2-D boxes: "near" means near in the image,
 not in the room, and "carrying" means a small object moved inside a person's box.

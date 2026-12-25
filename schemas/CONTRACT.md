@@ -79,7 +79,7 @@ receives jobs for that revision.
  "fps":15.0,"has_audio":true,"browser_playable":true,
  "artifacts":[{"name":"thumbnail.jpg","kind":"thumbnail","t_ms":6000}]}
 ```
-`perceive@2` (masks in params):
+`perceive@3` (masks in params):
 ```json
 {"sample_fps":5.0,
  "tracks":[{"key":"t1","category":"person|cat|dog|bird|car|truck|bicycle|motorcycle|package|object",

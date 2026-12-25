@@ -139,3 +139,16 @@ def test_audio_decoding_is_16k_mono(tmp_path):
     audio = transcribe.decode_audio(src)
     assert audio.dtype == np.float32 and len(audio) == pytest.approx(32000, rel=0.1)
     assert 0.05 < np.abs(audio).max() <= 1.0
+
+
+def test_every_lasting_person_gets_a_frame_to_be_shown_in():
+    class Track:
+        def __init__(self, category, start, end):
+            self.category, self.last_ms = category, end
+            self.boxes = [(start, (0, 0, 0.1, 0.1), 0.9), (start + 200, (0, 0, 0.5, 0.5), 0.9),
+                          (end, (0, 0, 0.1, 0.1), 0.9)]
+
+    tracks = [Track("person", 0, 3000), Track("person", 5000, 9000), Track("person", 100, 300),
+              Track("object", 7000, 9999)]
+    plan = perceive._picture_frames(tracks, {3000: "track_end"})
+    assert plan == {3000: "track_end", 5200: "change"}

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"slices"
 )
 
 type JobRow struct {
@@ -72,6 +73,9 @@ func (c *Core) ReviewQueue(ctx context.Context) ([]ReviewItem, error) {
 			return nil, err
 		}
 	}
+	// Nobody can say who is in a sighting they cannot see, and a blind "confirm"
+	// would teach recognition from it.
+	out = slices.DeleteFunc(out, func(v ReviewItem) bool { return v.Picture == nil })
 	if err := c.group(ctx, out); err != nil {
 		return nil, err
 	}

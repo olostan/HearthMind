@@ -75,7 +75,7 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--password-file", help="else HMEVAL_PASSWORD or a prompt")
         if name == "seed":
             p.add_argument("--worker-token-file", required=True)
-            p.add_argument("--perceive-version", default="2")
+            p.add_argument("--perceive-version", default="3")
         if name == "run":
             p.add_argument("--count-possible", action="store_true",
                            help="treat 'possible' identities as claims")

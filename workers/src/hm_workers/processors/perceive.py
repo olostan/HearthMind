@@ -1,4 +1,4 @@
-"""perceive@2: detect, track, relate tracks and pick keyframes from masked frames."""
+"""perceive@3: detect, track, relate tracks and pick keyframes from masked frames."""
 
 from __future__ import annotations
 
@@ -12,6 +12,8 @@ from .tracker import Tracker
 
 SAMPLE_FPS = 5.0
 MAX_KEYFRAMES = 24
+MAX_PICTURE_FRAMES = 48  # including those added so that each subject can be shown
+PICTURE_MIN_MS = 1000  # shorter sightings are mostly detector blips
 INTERVAL_MS = 10_000
 
 _detector: Detector | None = None
@@ -63,6 +65,22 @@ def _keyframe_plan(tracks, times: list[int], segments=()) -> dict[int, str]:
     return dict(sorted(plan.items()))
 
 
+def _picture_frames(tracks, plan: dict[int, str]) -> dict[int, str]:
+    """Add a frame for each person or pet that no planned frame shows, at its clearest
+    moment, so that somebody can be asked who it is."""
+    plan = dict(plan)
+    for t in tracks:  # longest observed first
+        if len(plan) >= MAX_PICTURE_FRAMES:
+            break
+        if t.category not in ("person", "cat", "dog") or t.last_ms - t.boxes[0][0] < PICTURE_MIN_MS:
+            continue
+        if any(ms in plan for ms, _, _ in t.boxes):
+            continue
+        ms, _, _ = max(t.boxes, key=lambda b: b[1][2] * b[1][3] * b[2])
+        plan[ms] = "change"
+    return dict(sorted(plan.items()))
+
+
 def run(media: Path, params: dict, out: Path, detect=None) -> dict:
     masks = parse_masks(params)
     fps = float(params.get("sample_fps") or SAMPLE_FPS)
@@ -81,7 +99,7 @@ def run(media: Path, params: dict, out: Path, detect=None) -> dict:
     views = [attention.View(f"t{i}", t.category, t.boxes) for i, t in enumerate(ordered, 1)]
     relations = attention.interactions(views, aspect)
     windows = attention.segments(views, relations, times, aspect)
-    plan = _keyframe_plan(tracks, times, windows)
+    plan = _picture_frames(tracks, _keyframe_plan(tracks, times, windows))
     keyframes, artifacts = [], []
     if plan:  # second decode keeps memory flat for long clips
         for t_ms, image in iter_frames(media, fps, masks):
