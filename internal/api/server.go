@@ -829,7 +829,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request, ses session) (an
 // metrics exposes counts only, to loopback clients only.
 func (s *Server) metrics(w http.ResponseWriter, r *http.Request) {
 	host, _, _ := net.SplitHostPort(r.RemoteAddr)
-	if ip := net.ParseIP(host); ip == nil || !ip.IsLoopback() {
+	if ip := net.ParseIP(host); ip == nil || !ip.IsLoopback() || r.Header.Get("X-Forwarded-For") != "" {
 		writeError(w, core.ErrNotFound)
 		return
 	}
