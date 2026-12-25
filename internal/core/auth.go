@@ -103,6 +103,32 @@ func (c *Core) Login(ctx context.Context, name, password string) (token, csrf st
 	return token, csrf, u, err
 }
 
+// ChangePassword sets a new password for someone who knows the current one, and
+// signs out their other sessions.
+func (c *Core) ChangePassword(ctx context.Context, userID, session, current, next string) error {
+	if len(next) < 10 {
+		return invalid("password must be at least 10 characters")
+	}
+	var hash string
+	if err := c.DB.Read.QueryRowContext(ctx, "SELECT pass_hash FROM users WHERE id=?", userID).Scan(&hash); err != nil {
+		return err
+	}
+	// Not ErrAuth: the session is fine, so the app must not sign the person out.
+	if !checkPassword(hash, current) {
+		return fmt.Errorf("%w: the current password is wrong", ErrForbidden)
+	}
+	h := hashPassword(next)
+	return c.tx(ctx, func(t *sql.Tx) error {
+		if err := exec(ctx, t, "UPDATE users SET pass_hash=? WHERE id=?", h, userID); err != nil {
+			return err
+		}
+		if err := exec(ctx, t, "DELETE FROM sessions WHERE user_id=? AND token_hash<>?", userID, hashToken(session)); err != nil {
+			return err
+		}
+		return c.audit(ctx, t, userID, "user.password", nil)
+	})
+}
+
 // SessionUser resolves a session token.
 func (c *Core) SessionUser(ctx context.Context, token string) (User, string, error) {
 	var u User

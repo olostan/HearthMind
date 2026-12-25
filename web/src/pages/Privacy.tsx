@@ -83,6 +83,24 @@ function CloudCard({ cloud, admin }: { cloud: CloudStatus; admin: boolean }) {
   </Card>;
 }
 
+function PasswordCard() {
+  const { t } = useI18n();
+  const save = useAction((body: Record<string, string>) => api('/auth/password', { method: 'POST', body }));
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const form = e.currentTarget, f = new FormData(form);
+    save.mutate({ current: String(f.get('current')), next: String(f.get('next')) }, { onSuccess: () => form.reset() });
+  };
+  return <Card title={t('password.title')}>
+    <form onSubmit={submit}>
+      <Field label={t('password.current')}><input name="current" type="password" autoComplete="current-password" required /></Field>
+      <Field label={t('password.next')}><input name="next" type="password" autoComplete="new-password" minLength={10} required /></Field>
+      <button type="submit" disabled={save.isPending}>{t('password.save')}</button>
+      <ActionStatus m={save} ok={t('password.done')} />
+    </form>
+  </Card>;
+}
+
 function CameraCard({ camera, admin }: { camera: Camera; admin: boolean }) {
   const { t } = useI18n();
   const [editing, setEditing] = useState(false);
@@ -167,5 +185,6 @@ export function PrivacyPage() {
       </div>}
       {admin && <AddCamera />}
     </>}</Loaded>
+    <PasswordCard />
   </Page>;
 }

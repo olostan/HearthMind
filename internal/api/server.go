@@ -254,6 +254,24 @@ func (s *Server) Handler() http.Handler {
 	ctx := func(r *http.Request) context.Context { return r.Context() }
 
 	mux.HandleFunc("POST /api/v1/auth/login", s.login)
+	h("POST /api/v1/auth/password", func(w http.ResponseWriter, r *http.Request, ses session) (any, error) {
+		var in struct {
+			Current string `json:"current"`
+			Next    string `json:"next"`
+		}
+		if err := body(w, r, &in); err != nil {
+			return nil, err
+		}
+		key := "password|" + ses.user.ID
+		if s.throttled(key, false) {
+			return nil, fmt.Errorf("%w: too many attempts; wait a few minutes", core.ErrForbidden)
+		}
+		err := c.ChangePassword(ctx(r), ses.user.ID, ses.token, in.Current, in.Next)
+		if errors.Is(err, core.ErrForbidden) {
+			s.throttled(key, true)
+		}
+		return map[string]any{}, err
+	})
 	h("POST /api/v1/auth/logout", func(w http.ResponseWriter, r *http.Request, ses session) (any, error) {
 		http.SetCookie(w, &http.Cookie{Name: cookieName, Path: "/", MaxAge: -1})
 		return map[string]any{}, c.Logout(ctx(r), ses.token)

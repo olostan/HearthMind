@@ -102,3 +102,17 @@ func TestSystemCheckAndBackupSetup(t *testing.T) {
 	w.call("GET", "/api/v1/diagnostics", nil, 403, nil)
 	w.call("GET", "/api/v1/overview", nil, 200, nil)
 }
+
+func TestChangePassword(t *testing.T) {
+	w := newWorld(t)
+	w.call("POST", "/api/v1/auth/password", map[string]string{"current": "wrong password!", "next": "another long one"}, 403, nil)
+	w.call("POST", "/api/v1/auth/password", map[string]string{"current": "correct horse battery", "next": "short"}, 422, nil)
+	w.call("POST", "/api/v1/auth/password", map[string]string{"current": "correct horse battery", "next": "another long one"}, 200, nil)
+	w.call("GET", "/api/v1/auth/me", nil, 200, nil) // this session stays
+	_, _, _, err := w.c.Login(w.ctx, "admin", "correct horse battery")
+	if err == nil {
+		t.Fatal("the old password still works")
+	}
+	_, _, _, err = w.c.Login(w.ctx, "admin", "another long one")
+	w.ok(err)
+}
