@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"math"
 	"strings"
 	"time"
 )
@@ -48,21 +49,7 @@ func (c *Core) samples(ctx context.Context, entityID string) ([]Sample, error) {
 
 // rematch re-evaluates recent suggestions after what they were based on changed.
 func (c *Core) rematch(ctx context.Context, t q) error {
-	var ids []string
-	if err := each(ctx, t, func(r *sql.Rows) error {
-		var s string
-		err := r.Scan(&s)
-		ids = append(ids, s)
-		return err
-	}, "SELECT DISTINCT track_id FROM track_embeddings WHERE created_at>=?", c.now()-30*86_400_000); err != nil {
-		return err
-	}
-	for _, id := range ids {
-		if err := c.match(ctx, t, id); err != nil {
-			return err
-		}
-	}
-	return nil
+	return c.recheck(ctx, t, 0, math.MaxInt64)
 }
 
 // RemoveSample withdraws one confirmed example. What a person said about that

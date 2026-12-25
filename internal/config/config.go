@@ -170,6 +170,8 @@ type Identity struct {
 	LikelyBody   float64 `yaml:"likely_body"`
 	PossibleBody float64 `yaml:"possible_body"`
 	Margin       float64 `yaml:"margin"`
+	// BodyHours is how far apart in time two appearances may be compared.
+	BodyHours float64 `yaml:"body_hours"`
 }
 
 var volumeName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,30}$`)
@@ -258,7 +260,7 @@ func (c *Config) Defaults() {
 		c.Processors[name] = p
 	}
 	i := &c.Identity
-	for p, v := range map[*float64]float64{&i.LikelyFace: 0.55, &i.PossibleFace: 0.40, &i.LikelyBody: 0.80, &i.PossibleBody: 0.65, &i.Margin: 0.05} {
+	for p, v := range map[*float64]float64{&i.LikelyFace: 0.55, &i.PossibleFace: 0.40, &i.LikelyBody: 0.80, &i.PossibleBody: 0.65, &i.Margin: 0.05, &i.BodyHours: 6} {
 		if *p == 0 {
 			*p = v
 		}

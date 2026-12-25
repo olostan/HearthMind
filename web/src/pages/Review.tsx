@@ -58,13 +58,15 @@ function Queue({ items, entities }: { items: ReviewItem[]; entities: Entity[] })
   const correct = useAction((ids: string[]) => api('/corrections/batch', { method: 'POST', body: { track_ids: ids, category: 'person' } }), AFFECTED);
   const people: People = (ids) => correct.mutate(ids);
   const suggestion = (i: ReviewItem) => entities.find((e) => e.id === i.candidates[0]?.entity_id && fits(i, e));
+  // Weak suggestions are not preselected: one tap must not confirm a guess.
+  const sure = (i: ReviewItem) => Boolean(suggestion(i)) && (i.candidates[0]!.certainty === 'likely' || i.candidates[0]!.confidence >= 0.7);
   const unsuggested = items.filter((i) => !suggestion(i));
   const groups = [...new Set(unsuggested.map((i) => i.group).filter(Boolean))]
     .map((key) => ({ key, members: unsuggested.filter((i) => i.group === key) }))
     .filter((g) => g.members.length > 1);
   const grouped = new Set(groups.flatMap((g) => g.members.map((i) => i.track_id)));
   const singles = unsuggested.filter((i) => !grouped.has(i.track_id));
-  const selected = (i: ReviewItem) => (Boolean(suggestion(i)) || grouped.has(i.track_id)) !== flipped.has(i.track_id);
+  const selected = (i: ReviewItem) => (sure(i) || grouped.has(i.track_id)) !== flipped.has(i.track_id);
   const toggle = (id: string) => setFlipped((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; });
   const cards = (list: ReviewItem[]) => <ul className="plain grid people">
     {list.map((i) => <Item key={i.track_id} item={i} entities={entities} name={name} people={people} busy={send.isPending || correct.isPending}

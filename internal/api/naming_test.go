@@ -103,3 +103,44 @@ func TestNamingSeveralPeopleAtOnceFromTheirPictures(t *testing.T) {
 		t.Fatal("the clip must be looked at again")
 	}
 }
+
+func TestOneFaceCarriesAPersonThroughTheHoursButClothesDoNotCrossDays(t *testing.T) {
+	w := newWorld(t)
+	w.camera("yard", "capture", "analysis", "identity")
+	var anna core.Entity
+	w.call("POST", "/api/v1/entities", map[string]any{"kind": "person", "name": "Anna"}, 200, &anna)
+	// embed gives the next clip one person with the listed appearances.
+	clip := func(at time.Time, kinds map[string]int) string {
+		id := w.importClip("yard", at)
+		w.process("person")
+		for j := w.claim("identify"); j != nil; j = w.claim("identify") {
+			emb := []any{}
+			for kind, hot := range kinds {
+				emb = append(emb, map[string]any{"track_id": j.Params["tracks"].([]any)[0].(map[string]any)["track_id"],
+					"kind": kind, "model": "m", "model_rev": "r1", "vector": vec(hot), "quality": 0.9})
+			}
+			w.complete(j, map[string]any{"embeddings": emb, "artifacts": []any{}}, 200)
+		}
+		return id
+	}
+	name := func(id string) {
+		w.call("POST", "/api/v1/corrections/batch", map[string]any{"track_ids": []string{w.asset(id).Tracks[0].ID}, "entity_id": anna.ID}, 200, nil)
+	}
+	// Named days ago by face, wearing other clothes (appearance 3).
+	name(clip(w.now.Add(-60*time.Hour), map[string]int{"face": 1, "body": 3}))
+
+	backTurned := clip(w.now.Add(-2*time.Hour), map[string]int{"body": 5})
+	oldClothes := clip(w.now.Add(-110*time.Minute), map[string]int{"body": 3})
+	if got := w.asset(oldClothes).Tracks[0].Identities; len(got) != 0 {
+		t.Fatalf("clothes from another day must not count: %+v", got)
+	}
+	if got := w.asset(backTurned).Tracks[0].Identities; len(got) != 0 {
+		t.Fatalf("nothing explains this yet: %+v", got)
+	}
+	// Today's face is recognised, and with it what she wears today, also earlier.
+	clip(w.now.Add(-time.Hour), map[string]int{"face": 1, "body": 5})
+	got := w.asset(backTurned).Tracks[0].Identities
+	if len(got) != 1 || *got[0].Name != "Anna" || got[0].Certainty != "possible" {
+		t.Fatalf("want Anna, only as possible: %+v", got)
+	}
+}

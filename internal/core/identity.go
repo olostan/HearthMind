@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"math"
 	"slices"
 	"sort"
 	"strings"
@@ -87,40 +88,66 @@ func (c *Core) match(ctx context.Context, t q, trackID string) error {
 type sample struct {
 	entity, entityKind, kind, rev, track string
 	vec                                  []float32
+	at                                   int64 // when its clip started; 0 if unknown
 }
 
+// enrolled is everything a track may be compared with: what people named, and
+// the appearance of tracks already recognised by face. The second lets one clear
+// face carry a person through the hours in which they wear the same clothes. It
+// never goes further: an appearance match is not itself a source.
 func enrolled(ctx context.Context, t q) ([]sample, error) {
 	var out []sample
 	err := each(ctx, t, func(r *sql.Rows) error {
 		var s sample
 		var b []byte
-		err := r.Scan(&s.entity, &s.entityKind, &s.kind, &s.rev, &s.track, &b)
+		err := r.Scan(&s.entity, &s.entityKind, &s.kind, &s.rev, &s.track, &b, &s.at)
 		s.vec = decodeVec(b)
 		out = append(out, s)
 		return err
-	}, `SELECT e.id,e.kind,s.kind,s.model_rev,s.track_id,s.vec FROM identity_samples s JOIN entities e ON e.id=s.entity_id
-		WHERE e.status='active' AND e.no_identify=0`)
+	}, `SELECT e.id,e.kind,s.kind,s.model_rev,s.track_id,s.vec,COALESCE(a.start_at,0)
+		FROM identity_samples s JOIN entities e ON e.id=s.entity_id
+		JOIN tracks k ON k.id=s.track_id JOIN media_assets a ON a.id=k.asset_id
+		WHERE e.status='active' AND e.no_identify=0
+		UNION ALL
+		SELECT e.id,e.kind,v.kind,v.model_rev,v.track_id,v.vec,COALESCE(a.start_at,0)
+		FROM identity_hypotheses h JOIN entities e ON e.id=h.entity_id
+		JOIN track_embeddings v ON v.track_id=h.track_id AND v.kind='body'
+		JOIN tracks k ON k.id=h.track_id JOIN processor_runs r ON r.id=k.run_id AND r.status='current'
+		JOIN media_assets a ON a.id=k.asset_id JOIN cameras c ON c.id=a.camera_id AND c.p_identity=1
+		WHERE h.status='current' AND h.method='face' AND h.certainty='likely'
+		AND e.status='active' AND e.no_identify=0`)
 	return out, err
 }
 
-// recheck re-evaluates every recent track after the samples changed.
-func (c *Core) recheck(ctx context.Context, t q) error {
-	var ids []string
+// recheck re-evaluates tracks of clips started in [from, to] that were seen in
+// the last week. Faces go first, so that they can carry the rest.
+func (c *Core) recheck(ctx context.Context, t q, from, to int64) error {
+	var faces, others []string
 	if err := each(ctx, t, func(r *sql.Rows) error {
 		var s string
-		err := r.Scan(&s)
-		ids = append(ids, s)
+		var face bool
+		err := r.Scan(&s, &face)
+		if face {
+			faces = append(faces, s)
+		} else {
+			others = append(others, s)
+		}
 		return err
-	}, "SELECT DISTINCT track_id FROM track_embeddings WHERE created_at>=?", c.now()-7*86_400_000); err != nil {
+	}, `SELECT v.track_id,max(v.kind='face') FROM track_embeddings v JOIN tracks k ON k.id=v.track_id
+		JOIN media_assets a ON a.id=k.asset_id
+		WHERE v.created_at>=? AND COALESCE(a.start_at,0) BETWEEN ? AND ? GROUP BY v.track_id`,
+		c.now()-7*86_400_000, from, to); err != nil {
 		return err
 	}
-	samples, err := enrolled(ctx, t)
-	if err != nil {
-		return err
-	}
-	for _, id := range ids {
-		if err := c.matchAgainst(ctx, t, id, samples); err != nil {
+	for _, ids := range [][]string{faces, others} {
+		samples, err := enrolled(ctx, t)
+		if err != nil {
 			return err
+		}
+		for _, id := range ids {
+			if err := c.matchAgainst(ctx, t, id, samples); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
@@ -135,7 +162,9 @@ func (c *Core) matchAgainst(ctx context.Context, t q, trackID string, samples []
 		return nil
 	}
 	var category string
-	if err := t.QueryRowContext(ctx, "SELECT COALESCE(corrected_category,category) FROM tracks WHERE id=?", trackID).Scan(&category); err != nil {
+	var at int64
+	if err := t.QueryRowContext(ctx, `SELECT COALESCE(k.corrected_category,k.category),COALESCE(a.start_at,0) FROM tracks k
+		JOIN media_assets a ON a.id=k.asset_id WHERE k.id=?`, trackID).Scan(&category, &at); err != nil {
 		return err
 	}
 	type emb struct {
@@ -171,6 +200,10 @@ func (c *Core) matchAgainst(ctx context.Context, t q, trackID string, samples []
 	for _, e := range mine {
 		for _, s := range samples {
 			if s.kind != e.kind || s.rev != e.rev || s.track == trackID || rejected[s.entity] || !compatible(s.entityKind, e.kind, category) {
+				continue
+			}
+			// Clothes say who someone is only for as long as they are worn.
+			if e.kind == "body" && (at == 0 || s.at == 0 || max(at, s.at)-min(at, s.at) > int64(c.Cfg.Identity.BodyHours*3_600_000)) {
 				continue
 			}
 			key := s.entity + "/" + e.kind
@@ -273,7 +306,19 @@ func (c *Core) applyIdentify(ctx context.Context, t q, l leased, runID string, r
 			return err
 		}
 	}
-	return nil
+	// A face recognised here can explain appearances around the same time.
+	var faces int
+	var at int64
+	if err := t.QueryRowContext(ctx, `SELECT COALESCE(a.start_at,0),(SELECT count(*) FROM identity_hypotheses h JOIN tracks k ON k.id=h.track_id
+		WHERE k.asset_id=a.id AND h.status='current' AND h.method='face' AND h.certainty='likely')
+		FROM media_assets a WHERE a.id=?`, l.assetID).Scan(&at, &faces); err != nil {
+		return err
+	}
+	if faces == 0 || at == 0 {
+		return nil
+	}
+	window := int64(c.Cfg.Identity.BodyHours * 3_600_000)
+	return c.recheck(ctx, t, at-window, at+window)
 }
 
 // identities returns what may currently be said about who a track is.
@@ -354,7 +399,7 @@ func (c *Core) correctAll(ctx context.Context, userID string, in []Correction) (
 			assets[assetID] = camID
 		}
 		// New samples may change who other recent unknown tracks look like.
-		if err := c.recheck(ctx, t); err != nil {
+		if err := c.recheck(ctx, t, 0, math.MaxInt64); err != nil {
 			return err
 		}
 		for assetID, camID := range assets {

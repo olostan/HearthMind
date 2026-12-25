@@ -211,3 +211,12 @@ model_server: {url: "http://127.0.0.1:8080", trusted: true, describe_preset: qwe
 
 The lease only sees users who take it; requests sent straight to the router are
 invisible to it. Descriptions also need the camera's `describe` permission.
+
+## How recognition matches
+
+Faces are compared across all days. Appearance (clothing and shape) is compared
+only between clips started within `identity.body_hours` (default 6) of each
+other, against what somebody named and against tracks recognised by face. An
+appearance match is only ever "possible" and is never itself a source for
+further matches. Suggestions are re-evaluated when somebody is named or a face
+is recognised.
