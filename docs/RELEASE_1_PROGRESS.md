@@ -12,7 +12,7 @@ mean the plan's exit criterion is met.
 
 | CP | Built | Not shown or missing |
 |---|---|---|
-| C0 foundation, archiving | Ring adapter (fake client only), manual import, spool and receipts, ledger, volumes and volume move, pause, per-camera permissions, native installer | never run against Ring; installer only dry-run; P1/P4/P5 undecided |
+| C0 foundation, archiving | Ring adapter (fake client only), manual import, spool and receipts, ledger, volumes and volume move, pause, per-camera permissions, native installer | never run against Ring; installer run on a clean Ubuntu 26.04 VM (install, re-run, reboot), upgrade from an older version untested; P1/P4/P5 undecided |
 | C1 evidence core | idempotent ingest, leased jobs with fencing, coverage, auth and roles, backup/restore/verify, deletion ledger, kill-during-ingest, recovery from interrupted completion and erasure | no power-loss test; disk-full is simulated by a file size limit; interrupted completion and erasure are simulated states, not killed processes |
 | C2 timeline | probe, detection and tracking, masked proxies, range playback, en/uk PWA | time mapping unmeasured on real clips; iPhone/Safari unchecked; accessibility has automated checks only, no screen reader |
 | C3 Ask | typed tools, core-written statements with citations, coverage limits, chat history, FTS plus embeddings, model gateway, opt-in cloud routing | chat routing, clip descriptions and action verification never run against a real model (no vision preset); golden set is synthetic and tiny |
@@ -91,10 +91,9 @@ scale (search compares them exactly), slow disks, long-running readers.
 ## Needed from the environment
 
 - A vision-capable model preset on the local model server.
-- A disposable VM or container for a clean-install test.
 
 ## Next
 
-1. Clean-machine install test.
+1. Upgrade and restore test on a clean machine.
 2. Run descriptions and routing against a local model; measure.
 3. After approval: real clips, threshold calibration, then the 30-day soak.
