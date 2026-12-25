@@ -40,6 +40,11 @@ const usage = `usage: hearthd [-config FILE] <command>
   import SLUG FILE... [-start RFC3339] import local videos
   backup FILE                          consistent database snapshot while running
   restore FILE                         replace the database (service must be stopped)
+  backup-key FILE                      create a backup identity; prints the recipient
+  backup-run                           make an encrypted backup now
+  backup-drill IDENTITY                prove the newest encrypted backup restores
+  restore-archive FILE IDENTITY        restore an encrypted backup (service stopped)
+  restore-evidence IDENTITY            copy missing originals back from the backup
   verify [-mark]                       check every original against its hash
   volume init NAME | volume move NAME  initialise a volume, or move originals onto it
   version
@@ -74,9 +79,36 @@ func run(ctx context.Context, cfgPath string, args []string) error {
 		fmt.Println(version)
 		return nil
 	}
+	if args[0] == "backup-key" {
+		if len(args) != 2 {
+			return errUsage
+		}
+		recipient, err := core.NewBackupKey(args[1])
+		if err == nil {
+			fmt.Printf("recipient: %s\nKeep %s off this machine as well; without it no backup can be read.\n", recipient, args[1])
+		}
+		return err
+	}
 	cfg, err := config.Load(cfgPath)
 	if err != nil {
 		return err
+	}
+	if args[0] == "restore-archive" {
+		if len(args) != 3 {
+			return errUsage
+		}
+		work, err := os.MkdirTemp("", "hearthmind-restore-*")
+		if err != nil {
+			return err
+		}
+		defer os.RemoveAll(work)
+		if err := core.Unpack(args[1], args[2], work); err != nil {
+			return err
+		}
+		if err := restore(ctx, cfg, filepath.Join(work, "hearthmind.db")); err != nil {
+			return err
+		}
+		return (&core.Core{Cfg: cfg}).MergeLedger(filepath.Join(work, "revocations.jsonl"))
 	}
 	if args[0] == "restore" {
 		if len(args) != 2 {
@@ -103,6 +135,22 @@ func run(ctx context.Context, cfgPath string, args []string) error {
 		return initialise(c)
 	case args[0] == "serve":
 		return serve(ctx, c)
+	case args[0] == "backup-run":
+		path, err := c.RunBackup(ctx)
+		if err == nil {
+			fmt.Println("encrypted backup written:", path)
+		}
+		return err
+	case args[0] == "backup-drill" && len(args) == 2:
+		name, n, err := c.Drill(ctx, args[1])
+		if err == nil {
+			fmt.Printf("%s decrypts and passes integrity checks; %d recordings\n", name, n)
+		}
+		return err
+	case args[0] == "restore-evidence" && len(args) == 2:
+		n, err := c.RestoreEvidence(ctx, args[1])
+		fmt.Printf("restored %d originals\n", n)
+		return err
 	case args[0] == "doctor":
 		return doctor(ctx, c)
 	case cmd == "user set" && len(args) == 4:
@@ -433,6 +481,8 @@ func serve(ctx context.Context, c *core.Core) error {
 	})
 	every(10*time.Minute, "cognition", c.Cognize)
 	every(time.Minute, "export", c.SyncExport)
+	every(time.Minute, "backup", c.ScheduledBackup)
+	every(time.Hour, "retention", c.ApplyRetention)
 	every(time.Minute, "notify", c.Notify)
 	slog.Info("hearthd listening", "address", c.Cfg.Listen, "version", version)
 	return g.Wait()

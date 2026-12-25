@@ -9,6 +9,13 @@ spool_dir: /var/lib/hearthmind-spool
 #   - {name: hot, path: /var/lib/hearthmind/volumes/hot}
 #   - {name: archive, path: /mnt/archive/hearthmind}
 # export_dir: /srv/hearthmind-export
+# backup:                       # see docs/OPERATIONS.md; always encrypted
+#   dir: /mnt/backup/hearthmind # a different disk
+#   recipients: ["age1..."]
+#   include_evidence: true
+# push:                         # wake-ups with no content to browser push services
+#   enabled: false
+#   contact: mailto:you@example.com
 # compute:
 #   coordinator: resource-leased
 #   url: http://127.0.0.1:17420

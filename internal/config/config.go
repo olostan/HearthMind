@@ -74,6 +74,17 @@ type Push struct {
 	AllowedHosts []string `yaml:"allowed_hosts"`
 }
 
+// Backup is off until Dir and at least one age recipient are set. Put Dir on a
+// different disk from the data.
+type Backup struct {
+	Dir             string   `yaml:"dir"`
+	Recipients      []string `yaml:"recipients"`
+	At              string   `yaml:"at"`
+	KeepDaily       int      `yaml:"keep_daily"`
+	KeepWeekly      int      `yaml:"keep_weekly"`
+	IncludeEvidence bool     `yaml:"include_evidence"`
+}
+
 type Compute struct {
 	Coordinator string            `yaml:"coordinator"`
 	URL         string            `yaml:"url"`
@@ -96,19 +107,22 @@ type Config struct {
 	Volumes  []Volume `yaml:"volumes"`
 	// ExportDir, when set, receives a read-only view of cameras whose export
 	// permission is on. Nothing else is shared with other local programs.
-	ExportDir     string               `yaml:"export_dir"`
-	MinFreeBytes  int64                `yaml:"min_free_bytes"`
-	WarnUsedPct   int                  `yaml:"warn_used_percent"`
-	VisitorHours  int                  `yaml:"visitor_retention_hours"`
-	LeaseTTL      Duration             `yaml:"job_lease"`
-	Processors    map[string]Processor `yaml:"processors"`
-	ModelServer   ModelServer          `yaml:"model_server"`
-	Embedding     Embedding            `yaml:"embedding"`
-	Compute       Compute              `yaml:"compute"`
-	Push          Push                 `yaml:"push"`
-	Identity      Identity             `yaml:"identity"`
-	EpisodeGap    Duration             `yaml:"episode_gap"`
-	PresenceStale Duration             `yaml:"presence_stale_after"`
+	ExportDir    string               `yaml:"export_dir"`
+	MinFreeBytes int64                `yaml:"min_free_bytes"`
+	WarnUsedPct  int                  `yaml:"warn_used_percent"`
+	VisitorHours int                  `yaml:"visitor_retention_hours"`
+	LeaseTTL     Duration             `yaml:"job_lease"`
+	Processors   map[string]Processor `yaml:"processors"`
+	ModelServer  ModelServer          `yaml:"model_server"`
+	Embedding    Embedding            `yaml:"embedding"`
+	Compute      Compute              `yaml:"compute"`
+	Push         Push                 `yaml:"push"`
+	Backup       Backup               `yaml:"backup"`
+	// Path is the file this configuration came from.
+	Path          string   `yaml:"-"`
+	Identity      Identity `yaml:"identity"`
+	EpisodeGap    Duration `yaml:"episode_gap"`
+	PresenceStale Duration `yaml:"presence_stale_after"`
 }
 
 // Identity holds matching thresholds on cosine similarity. They are
@@ -139,6 +153,7 @@ func Load(path string) (*Config, error) {
 	if v := os.Getenv("HEARTHMIND_DATABASE"); v != "" {
 		c.Database = v
 	}
+	c.Path = path
 	c.Defaults()
 	return c, c.Validate()
 }
@@ -184,6 +199,13 @@ func (c *Config) Defaults() {
 		c.Push.AllowedHosts = []string{"fcm.googleapis.com", "updates.push.services.mozilla.com", "web.push.apple.com", ".notify.windows.com"}
 	}
 	def(&c.Compute.Coordinator, "none")
+	def(&c.Backup.At, "03:30")
+	if c.Backup.KeepDaily == 0 {
+		c.Backup.KeepDaily = 7
+	}
+	if c.Backup.KeepWeekly == 0 {
+		c.Backup.KeepWeekly = 4
+	}
 	def(&c.Compute.Owner, "hearthmind")
 	dur(&c.Compute.MaxHold, 5*time.Minute)
 	dur(&c.Compute.Wait, time.Minute)
@@ -219,6 +241,12 @@ func (c *Config) Validate() error {
 		bad("listen: %v", err)
 	} else if !loopback(host) && (c.TLSCert == "" || c.TLSKey == "") {
 		bad("listen %s is not loopback: tls_cert and tls_key are required", c.Listen)
+	}
+	if _, err := time.Parse("15:04", c.Backup.At); err != nil || len(c.Backup.At) != 5 {
+		bad("backup.at must be HH:MM")
+	}
+	if c.Backup.Dir != "" && (!filepath.IsAbs(c.Backup.Dir) || len(c.Backup.Recipients) == 0) {
+		bad("backup: an absolute dir needs at least one age recipient; backups are always encrypted")
 	}
 	seen := map[string]bool{}
 	for _, v := range c.Volumes {

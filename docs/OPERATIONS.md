@@ -68,18 +68,52 @@ home LAN or VPN, never an open port forward.
 
 ## Backup and restore
 
+Scheduled backups are off until configured. They are always encrypted.
+
 ```sh
-sudo -u hearthmind hearthd backup /var/lib/hearthmind/backup/db-$(date +%F).db
+sudo -u hearthmind hearthd backup-key /var/lib/hearthmind/backup.identity
 ```
 
-This is a consistent, verified **database** snapshot only. Also copy, with your
-own backup tool and encryption: the evidence volumes,
-`/var/lib/hearthmind/revocations.jsonl` and `/etc/hearthmind`. Release 1 does
-not encrypt or schedule backups.
+Copy that file somewhere off this machine: without it no backup can be read, and
+a disk failure also destroys the local copy. Then, with `/mnt/backup` on a
+different disk:
 
-Restore: stop the service, `hearthd restore FILE`, start it. Deletions made
-after the snapshot are replayed from the ledger, so keep the newest ledger.
-`hearthd verify` checks every original against its hash.
+```yaml
+backup:
+  dir: /mnt/backup/hearthmind
+  recipients: ["age1..."]        # printed by backup-key
+  at: "03:30"
+  include_evidence: true         # originals too; otherwise a disk loss is permanent for footage
+```
+
+```sh
+sudo systemctl edit hearthd      # [Service] ReadWritePaths=/mnt/backup/hearthmind
+sudo -u hearthmind hearthd backup-run
+sudo -u hearthmind hearthd backup-drill /var/lib/hearthmind/backup.identity
+```
+
+An archive holds a verified database snapshot, the deletion ledger,
+`hearthmind.yaml` and the push key. Worker and Ring tokens are not included:
+create them again. Originals are stored once each; evicted and erased ones are
+removed at the next run, but older archives still list their metadata until they
+expire (7 daily and 4 weekly by default).
+
+Restore, with `hearthd` stopped:
+
+```sh
+sudo -u hearthmind hearthd restore-archive ARCHIVE IDENTITY
+sudo -u hearthmind hearthd restore-evidence IDENTITY
+sudo systemctl start hearthd     # replays later deletions before serving
+sudo -u hearthmind hearthd verify
+```
+
+`hearthd backup FILE` still writes a plain database snapshot for local use.
+
+## Retention
+
+Originals are kept forever unless an administrator sets `retain_days` on a
+camera; then older, unpinned originals are evicted and their history remains.
+The System page forecasts when the disk fills.
 
 ## Diagnosing
 

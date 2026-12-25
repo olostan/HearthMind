@@ -184,6 +184,13 @@ Answer      {session_id,mode:"deterministic"|"llm_routed",intent,language,statem
              proposal:null|{type,track_id,entity_id,description}}
 ```
 
+### Notifications, retention and storage
+- `GET /push/key` → `{enabled,public_key}`; `POST|DELETE /push/subscriptions` `{endpoint}` → 202. Pushes carry no payload.
+- `GET /notifications` → `{items:[{id,class:"insight"|"alert"|"digest",kind,ref,created_at,title}]}`
+- `GET|PUT /notifications/preferences` `{quiet_from:"HH:MM",quiet_to:"HH:MM",muted:["restock"|"routine_missing"|"unused_supply"],digest_time:"HH:MM"|""}`
+- `Camera.retain_days` (0 = keep forever), settable by `PATCH /cameras/{id}` (A).
+- `GET /system` volumes carry `days_to_full` (number or null).
+
 ### Additions
 - `GET /auth/me` and `POST /auth/login` also return `timezone` (household).
 - `?language=en|uk` applies to every endpoint that returns server-written text.

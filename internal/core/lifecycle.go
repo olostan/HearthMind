@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/olostan/HearthMind/internal/evidence"
@@ -455,6 +456,19 @@ func (c *Core) SyncExport(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// A complete snapshot, replaced atomically: consumers rebuild from it.
+	names := make([]string, 0, len(want))
+	for rel := range want {
+		names = append(names, rel)
+	}
+	slices.Sort(names)
+	var manifest strings.Builder
+	for _, rel := range names {
+		manifest.WriteString(want[rel].sidecar[:len(want[rel].sidecar)-1] + `,"path":` + js("library/"+rel) + "}\n")
+	}
+	if err := evidence.WriteFile(filepath.Join(c.Cfg.ExportDir, "manifest.jsonl"), []byte(manifest.String()), 0o440); err != nil {
+		return err
+	}
 	for rel, it := range want {
 		dst := filepath.Join(root, filepath.FromSlash(rel))
 		if _, err := os.Stat(dst); err == nil {
@@ -485,6 +499,30 @@ func (c *Core) SyncExport(ctx context.Context) error {
 		}
 		side := strings.TrimSuffix(dst, filepath.Ext(dst)) + ".json"
 		if err := evidence.WriteFile(side, []byte(it.sidecar), 0o440); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ApplyRetention evicts originals older than the age their camera's owner
+// chose. Pinned clips and clips still being processed are left alone.
+func (c *Core) ApplyRetention(ctx context.Context) error {
+	var ids []string
+	if err := each(ctx, c.DB.Read, func(r *sql.Rows) error {
+		var id string
+		err := r.Scan(&id)
+		ids = append(ids, id)
+		return err
+	}, `SELECT a.id FROM media_assets a JOIN cameras c ON c.id=a.camera_id
+		WHERE c.retain_days>0 AND a.state='available' AND a.pinned=0 AND a.ingested_at<?1-c.retain_days*86400000
+		AND COALESCE(a.start_at,a.ingested_at)<?1-c.retain_days*86400000
+		AND NOT EXISTS(SELECT 1 FROM jobs j WHERE j.asset_id=a.id AND j.state IN ('PENDING','RUNNING'))
+		ORDER BY a.ingested_at LIMIT 100`, c.now()); err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if err := c.Evict(ctx, "retention", id); err != nil && !errors.Is(err, ErrConflict) {
 			return err
 		}
 	}

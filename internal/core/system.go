@@ -32,6 +32,8 @@ type VolumeStatus struct {
 	FreeBytes  uint64 `json:"free_bytes"`
 	TotalBytes uint64 `json:"total_bytes"`
 	State      string `json:"state"`
+	// DaysToFull extrapolates the last 14 days of ingestion; absent without it.
+	DaysToFull *int64 `json:"days_to_full"`
 }
 
 type ModelStatus struct {
@@ -118,6 +120,40 @@ func (c *Core) health(ctx context.Context) (health, error) {
 	}
 	if failed > 0 {
 		alert("jobs_failed", "warning", fmt.Sprintf("%d processing job(s) failed permanently", failed), c.now())
+	}
+	if c.Cfg.Backup.Dir == "" {
+		alert("backup_off", "info", "Scheduled backup is not configured; a disk failure would lose everything", c.now())
+	} else {
+		status, err := c.setting(ctx, c.DB.Read, "backup.last_status", "")
+		if err != nil {
+			return none, err
+		}
+		last, err := c.intSetting(ctx, "backup.last_ok")
+		if err != nil {
+			return none, err
+		}
+		switch {
+		case status == "failed":
+			alert("backup_failed", "critical", "The last backup failed", c.now())
+		case last > 0 && c.now()-last > (36*time.Hour).Milliseconds():
+			alert("backup_stale", "warning", "No successful backup for more than 36 hours", last)
+		}
+	}
+	var recent int64
+	if err := c.DB.Read.QueryRowContext(ctx, "SELECT COALESCE(sum(size_bytes),0) FROM media_assets WHERE ingested_at>?", c.now()-14*86_400_000).Scan(&recent); err != nil {
+		return none, err
+	}
+	if perDay := recent / 14; perDay > 0 {
+		for i := range volumes {
+			// New recordings go to the first volume.
+			if i == 0 && volumes[i].State != "unavailable" {
+				days := int64(volumes[i].FreeBytes) / perDay
+				volumes[i].DaysToFull = &days
+				if days < 14 {
+					alert("disk_forecast", "warning", fmt.Sprintf("At the recent rate volume %s fills in %d day(s)", volumes[i].Name, days), c.now())
+				}
+			}
+		}
 	}
 	pause, err := c.Pause(ctx)
 	if err != nil {

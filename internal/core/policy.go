@@ -31,6 +31,7 @@ type Camera struct {
 	Policy         Policy        `json:"policy"`
 	Masks          [][][]float64 `json:"masks"`
 	PolicyVersion  int64         `json:"-"`
+	RetainDays     int           `json:"retain_days"`
 }
 
 // Allows says whether a processor may run for this camera under the pause mode.
@@ -55,14 +56,14 @@ func (p Policy) Allows(processor, pause string) bool {
 	return false
 }
 
-const cameraCols = `id,slug,name,location,timezone,source_provider,source_ref,p_capture,p_analysis,p_identity,p_audio,p_describe,p_export,p_cloud_text,masks,policy_version`
+const cameraCols = `id,slug,name,location,timezone,source_provider,source_ref,p_capture,p_analysis,p_identity,p_audio,p_describe,p_export,p_cloud_text,masks,policy_version,retain_days`
 
 func scanCamera(s interface{ Scan(...any) error }) (Camera, error) {
 	var c Camera
 	var masks string
 	p := &c.Policy
 	err := s.Scan(&c.ID, &c.Slug, &c.Name, &c.Location, &c.Timezone, &c.SourceProvider, &c.SourceRef,
-		&p.Capture, &p.Analysis, &p.Identity, &p.Audio, &p.Describe, &p.Export, &p.CloudText, &masks, &c.PolicyVersion)
+		&p.Capture, &p.Analysis, &p.Identity, &p.Audio, &p.Describe, &p.Export, &p.CloudText, &masks, &c.PolicyVersion, &c.RetainDays)
 	if errors.Is(err, sql.ErrNoRows) {
 		return c, ErrNotFound
 	}
@@ -127,6 +128,8 @@ type CameraPatch struct {
 	Location *string         `json:"location"`
 	Policy   map[string]bool `json:"policy"`
 	Masks    *[][][]float64  `json:"masks"`
+	// RetainDays of 0 keeps originals forever.
+	RetainDays *int `json:"retain_days"`
 }
 
 func validMasks(m [][][]float64) bool {
@@ -158,6 +161,18 @@ func (c *Core) UpdateCamera(ctx context.Context, actor, id string, patch CameraP
 		}
 		if patch.Name != nil && *patch.Name != "" {
 			cam.Name = *patch.Name
+		}
+		if d := patch.RetainDays; d != nil {
+			if *d < 0 || *d > 3650 {
+				return invalid("retain_days must be 0 to 3650")
+			}
+			if err := exec(ctx, t, "UPDATE cameras SET retain_days=? WHERE id=?", *d, cam.ID); err != nil {
+				return err
+			}
+			if err := c.audit(ctx, t, actor, "policy.retention", map[string]any{"camera": cam.ID, "days": *d}); err != nil {
+				return err
+			}
+			cam.RetainDays = *d
 		}
 		if patch.Location != nil {
 			cam.Location = *patch.Location
