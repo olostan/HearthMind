@@ -211,6 +211,12 @@ Answer      {session_id,mode:"deterministic"|"llm_routed"|"cloud_routed",intent,
 - `GET /coverage?from&to&camera` → `{items:[Coverage]}` (default: last 24 h).
 - `GET /transparency` → `{cameras:[Camera+{processing:[processor]}],subjects:[{id,name,kind,samples,no_identify,no_routines}],retention:{visitor_retention_hours},outbound:{push,cloud:CloudStatus},backup:{configured,include_evidence},local_model_server}`.
 
+### Reprocessing, registry and metrics
+- `GET /assets/{id}/revisions` → `{items:[{run_id,processor,version,model_rev,status:"current"|"superseded"|"invalidated",finished_at,categories,transcript,description}]}`.
+- `POST /reprocess` (A) `{processors:[…],camera?,from?,to?,below_confidence?,limit?≤500}` → `{queued}`.
+- `GET /processors` → `{items:[{name,version,model_rev,config_hash,used:[{version,model_rev,current_results,old_results}]}]}`.
+- `/metrics` (loopback only) uses fixed label vocabularies, never names.
+
 ### Additions
 - `GET /auth/me` and `POST /auth/login` also return `timezone` (household).
 - `?language=en|uk` applies to every endpoint that returns server-written text.

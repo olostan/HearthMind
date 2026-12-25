@@ -15,6 +15,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -470,6 +471,20 @@ func (s *Server) Handler() http.Handler {
 		}
 		return list(c.Coverage(ctx(r), start.UnixMilli(), end.UnixMilli(), q.Get("camera")))
 	})
+	h("GET /api/v1/assets/{id}/revisions", func(_ http.ResponseWriter, r *http.Request, _ session) (any, error) {
+		return list(c.Revisions(ctx(r), id(r)))
+	})
+	a("POST /api/v1/reprocess", func(w http.ResponseWriter, r *http.Request, ses session) (any, error) {
+		var in core.BatchReprocess
+		if err := body(w, r, &in); err != nil {
+			return nil, err
+		}
+		n, err := c.ReprocessMany(ctx(r), ses.user.ID, in)
+		return map[string]int{"queued": n}, err
+	})
+	h("GET /api/v1/processors", func(_ http.ResponseWriter, r *http.Request, _ session) (any, error) {
+		return list(c.Processors(ctx(r)))
+	})
 	h("GET /api/v1/review", func(_ http.ResponseWriter, r *http.Request, _ session) (any, error) {
 		return list(c.ReviewQueue(ctx(r)))
 	})
@@ -818,16 +833,19 @@ func (s *Server) metrics(w http.ResponseWriter, r *http.Request) {
 		writeError(w, core.ErrNotFound)
 		return
 	}
-	depths, err := s.Core.QueueDepths(r.Context())
+	metrics, err := s.Core.Metrics(r.Context())
 	if err != nil {
 		writeError(w, err)
 		return
 	}
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4")
-	_, _ = io.WriteString(w, "# TYPE hearthmind_jobs gauge\n")
-	for k, n := range depths {
-		p, st, _ := strings.Cut(k, ",")
-		fmt.Fprintf(w, "hearthmind_jobs{processor=%q,state=%q} %d\n", p, st, n)
+	for _, m := range metrics {
+		var labels []string
+		for k, v := range m.Labels {
+			labels = append(labels, fmt.Sprintf("%s=%q", k, v))
+		}
+		slices.Sort(labels)
+		fmt.Fprintf(w, "%s{%s} %d\n", m.Name, strings.Join(labels, ","), m.Value)
 	}
 	for _, v := range s.Core.Cfg.Volumes {
 		if free, total, err := s.Core.Files.Free(v.Name); err == nil {

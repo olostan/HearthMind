@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -31,6 +32,7 @@ const usage = `usage: hearthd [-config FILE] <command>
   serve                                run the service
   init                                 create directories, volumes and the database; migrate
   doctor                               check configuration, storage, database and models
+  diagnostics FILE                     write a report without household content
   user set NAME admin|adult            create or reset an account (password on stdin)
   camera add SLUG NAME [-provider P] [-ref R] [-location L]
   camera allow SLUG PERMISSION[=false]...   capture analysis identity audio describe export cloud_text
@@ -151,6 +153,16 @@ func run(ctx context.Context, cfgPath string, args []string) error {
 		n, err := c.RestoreEvidence(ctx, args[1])
 		fmt.Printf("restored %d originals\n", n)
 		return err
+	case args[0] == "diagnostics" && len(args) == 2:
+		d, err := c.Diagnostics(ctx, version)
+		if err != nil {
+			return err
+		}
+		b, err := json.MarshalIndent(d, "", "  ")
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(args[1], append(b, '\n'), 0o600)
 	case args[0] == "doctor":
 		return doctor(ctx, c)
 	case cmd == "user set" && len(args) == 4:

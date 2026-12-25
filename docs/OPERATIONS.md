@@ -141,6 +141,16 @@ The System page forecasts when the disk fills.
 - Clips stuck "pending": the worker is down, or its `model_rev` differs from the
   configuration.
 
+## Changing models
+
+A new model or processor version applies to new work. To redo history, use
+`POST /api/v1/reprocess` (or a clip's reprocess button). Earlier results are
+kept and can be compared per clip. New results become current as they arrive,
+so compare a candidate model with the evaluation harness before configuring it.
+
+`sudo -u hearthmind hearthd diagnostics report.json` writes versions, counts
+and states with no names, paths or recorded content.
+
 ## Pausing and stopping
 
 Privacy page (or `PUT /api/v1/privacy/pause`) pauses ingest or analysis.
