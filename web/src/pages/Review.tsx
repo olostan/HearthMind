@@ -120,7 +120,7 @@ function Item({ visit, entities, answer, busy, kept, keep, ticked, tick, confirm
   </li>;
 }
 
-function Queue({ items, entities }: { items: ReviewItem[]; entities: Entity[] }) {
+function Queue({ items: all, entities }: { items: ReviewItem[]; entities: Entity[] }) {
   const { t } = useI18n();
   // Cards with a suggestion or a lookalike start ticked for the buttons under
   // their section; these hold the exceptions, and the pictures left out.
@@ -132,10 +132,13 @@ function Queue({ items, entities }: { items: ReviewItem[]; entities: Entity[] })
     if (v.entity !== undefined) await api('/corrections/batch', { method: 'POST', body: { track_ids: v.ids, entity_id: v.entity } });
   }, AFFECTED);
   const answer: Answer = (ids, a) => send.mutate({ ids, ...a });
+  const items = all.filter((i) => !i.auto);
+  const automatic = all.filter((i) => i.auto);
   const suggestion = (i: ReviewItem) => entities.find((e) => e.id === i.candidates[0]?.entity_id && fits(i, e));
   // Weak suggestions are not preselected: one tap must not confirm a guess.
   const sure = (i: ReviewItem) => Boolean(suggestion(i)) && (i.candidates[0]!.certainty === 'likely' || i.candidates[0]!.confidence >= 0.7);
-  const visits: Visit[] = [...new Set(items.map((i) => i.visit || i.track_id))].map((k) => items.filter((i) => (i.visit || i.track_id) === k));
+  const visitsOf = (list: ReviewItem[]) => [...new Set(list.map((i) => i.visit || i.track_id))].map((k) => list.filter((i) => (i.visit || i.track_id) === k));
+  const visits: Visit[] = visitsOf(items);
   const nameOf = (v: Visit) => v.map(suggestion).find(Boolean);
   const unsuggested = visits.filter((v) => !nameOf(v));
   const groupOf = (v: Visit) => v.find((i) => i.group)?.group;
@@ -196,6 +199,12 @@ function Queue({ items, entities }: { items: ReviewItem[]; entities: Entity[] })
       {cards(singles)}
       {chosenSingles.length > 0 && choices(chosenSingles, t('review.selected', { n: chosenSingles.length }))}
     </section>}
+    {automatic.length > 0 && <details>
+      <summary>{t('review.auto', { n: automatic.length })}</summary>
+      <p className="muted">{t('review.autoNote')}</p>
+      {cards(visible('auto', visitsOf(automatic)))}
+      {more('auto', visitsOf(automatic))}
+    </details>}
   </>;
 }
 

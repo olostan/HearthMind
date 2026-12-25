@@ -172,6 +172,10 @@ type Identity struct {
 	LikelyBody   float64 `yaml:"likely_body"`
 	PossibleBody float64 `yaml:"possible_body"`
 	Margin       float64 `yaml:"margin"`
+	// AutoBody and AutoMargin name a person from clothing and shape without
+	// being asked, as "likely". An AutoBody above 1 switches this off.
+	AutoBody   float64 `yaml:"auto_body"`
+	AutoMargin float64 `yaml:"auto_margin"`
 	// BodyHours is how far apart in time two appearances may be compared.
 	BodyHours float64 `yaml:"body_hours"`
 }
@@ -262,7 +266,7 @@ func (c *Config) Defaults() {
 		c.Processors[name] = p
 	}
 	i := &c.Identity
-	for p, v := range map[*float64]float64{&i.LikelyFace: 0.55, &i.PossibleFace: 0.40, &i.LikelyBody: 0.80, &i.PossibleBody: 0.65, &i.Margin: 0.05, &i.BodyHours: 6} {
+	for p, v := range map[*float64]float64{&i.LikelyFace: 0.55, &i.PossibleFace: 0.40, &i.LikelyBody: 0.80, &i.PossibleBody: 0.65, &i.Margin: 0.05, &i.AutoBody: 0.85, &i.AutoMargin: 0.1, &i.BodyHours: 6} {
 		if *p == 0 {
 			*p = v
 		}

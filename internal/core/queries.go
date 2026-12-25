@@ -10,6 +10,7 @@ import (
 	"image"
 	"image/jpeg"
 	"slices"
+	"sort"
 )
 
 type JobRow struct {
@@ -46,6 +47,8 @@ type ReviewItem struct {
 	Group string `json:"group"`
 	// Visit is shared by sightings that are one subject coming and going.
 	Visit string `json:"visit"`
+	// Auto marks a name already in use without anybody having confirmed it.
+	Auto bool `json:"auto"`
 }
 
 // ReviewQueue lists recent people and pets nobody has confirmed.
@@ -65,7 +68,8 @@ func (c *Core) ReviewQueue(ctx context.Context) ([]ReviewItem, error) {
 		JOIN cameras c ON c.id=a.camera_id AND c.p_identity=1 AND c.p_analysis=1
 		WHERE a.state='available' AND COALESCE(t.corrected_category,t.category) IN ('person','cat','dog')
 		AND NOT EXISTS(SELECT 1 FROM identity_hypotheses h WHERE h.track_id=t.id AND h.status='current' AND h.method='correction')
-		ORDER BY a.start_at DESC,t.start_ms LIMIT 300`)
+		ORDER BY EXISTS(SELECT 1 FROM identity_hypotheses h WHERE h.track_id=t.id AND h.status='current' AND h.certainty='likely'),
+		a.start_at DESC,t.start_ms LIMIT 300`)
 	if err != nil {
 		return nil, err
 	}
@@ -82,8 +86,19 @@ func (c *Core) ReviewQueue(ctx context.Context) ([]ReviewItem, error) {
 	// Nobody can say who is in a sighting they cannot see, and a blind "confirm"
 	// would teach recognition from it.
 	out = slices.DeleteFunc(out, func(v ReviewItem) bool { return v.Picture == nil })
-	if err := c.group(ctx, out); err != nil {
-		return nil, err
+	// What still needs a name comes first, and is grouped by itself.
+	for i := range out {
+		out[i].Auto = len(out[i].Candidates) > 0 && out[i].Candidates[0].Certainty == "likely"
+	}
+	sort.SliceStable(out, func(i, j int) bool { return !out[i].Auto && out[j].Auto })
+	split := len(out)
+	if i := slices.IndexFunc(out, func(v ReviewItem) bool { return v.Auto }); i >= 0 {
+		split = i
+	}
+	for _, part := range [][]ReviewItem{out[:split], out[split:]} {
+		if err := c.group(ctx, part); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
 }

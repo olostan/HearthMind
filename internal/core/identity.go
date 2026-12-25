@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"github.com/olostan/HearthMind/internal/config"
 	"math"
 	"slices"
 	"sort"
@@ -228,9 +229,9 @@ func (c *Core) matchAgainst(ctx context.Context, t q, trackID string, samples []
 	var next []hypothesis
 	if len(list) > 0 {
 		th := c.Cfg.Identity
-		likely, possible := th.LikelyBody, th.PossibleBody
+		possible := th.PossibleBody
 		if list[0].kind == "face" {
-			likely, possible = th.LikelyFace, th.PossibleFace
+			possible = th.PossibleFace
 		}
 		margin := 1.0
 		if len(list) > 1 {
@@ -241,9 +242,14 @@ func (c *Core) matchAgainst(ctx context.Context, t q, trackID string, samples []
 				break
 			}
 			certainty := "possible"
-			// Clothing-based appearance of a person never exceeds "possible".
-			if i == 0 && v.score >= likely && margin >= th.Margin && v.kind != "body" {
-				certainty = "likely"
+			if i == 0 && named(th, v.kind, v.score, margin, len(list)) {
+				taken, err := c.takenBeside(ctx, t, trackID, v.entity)
+				if err != nil {
+					return err
+				}
+				if !taken {
+					certainty = "likely"
+				}
 			}
 			next = append(next, hypothesis{v.entity, certainty, v.kind, v.score})
 		}
@@ -273,6 +279,51 @@ func (c *Core) matchAgainst(ctx context.Context, t q, trackID string, samples []
 		}
 	}
 	return nil
+}
+
+// named reports whether the best match is strong enough to use the name without
+// asking. Clothing and shape need much more than a face, and somebody else to
+// have been compared against: a lone candidate has no rival to be mistaken for.
+func named(th config.Identity, kind string, score, margin float64, candidates int) bool {
+	switch kind {
+	case "face":
+		return score >= th.LikelyFace && margin >= th.Margin
+	case "body":
+		return candidates > 1 && score >= th.AutoBody && margin >= th.AutoMargin
+	}
+	return score >= th.LikelyBody && margin >= th.Margin
+}
+
+// takenBeside reports that somebody else on screen at the same moment already
+// has this name: nobody is in two places.
+func (c *Core) takenBeside(ctx context.Context, t q, trackID, entity string) (bool, error) {
+	load := func(r *sql.Rows) (glimpse, error) {
+		var g glimpse
+		var boxes string
+		if err := r.Scan(&g.asset, &g.start, &g.end, &boxes); err != nil {
+			return g, err
+		}
+		return g, unjs(boxes, &g.boxes)
+	}
+	var mine glimpse
+	var others []glimpse
+	if err := each(ctx, t, func(r *sql.Rows) (err error) {
+		mine, err = load(r)
+		return err
+	}, "SELECT asset_id,start_ms,end_ms,boxes FROM tracks WHERE id=?", trackID); err != nil {
+		return false, err
+	}
+	if err := each(ctx, t, func(r *sql.Rows) error {
+		g, err := load(r)
+		others = append(others, g)
+		return err
+	}, `SELECT k.asset_id,k.start_ms,k.end_ms,k.boxes FROM identity_hypotheses h JOIN tracks k ON k.id=h.track_id
+		JOIN processor_runs r ON r.id=k.run_id AND r.status='current'
+		WHERE h.status='current' AND h.entity_id=? AND h.certainty IN ('confirmed','likely') AND k.id<>? AND k.asset_id=?`,
+		entity, trackID, mine.asset); err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(others, func(o glimpse) bool { return beside(mine, o) }), nil
 }
 
 type hypothesis struct {

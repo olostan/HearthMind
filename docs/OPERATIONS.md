@@ -214,11 +214,16 @@ invisible to it. Descriptions also need the camera's `describe` permission.
 
 ## How recognition matches
 
+A very strong match is used as a name without asking ("likely", never
+"confirmed"): a face at `identity.likely_face`, or clothing and shape at
+`identity.auto_body` (0.85) with `identity.auto_margin` (0.1) over the next
+person. Such sightings are listed apart on the review page, teach recognition
+nothing, and `auto_body: 2` switches the clothing rule off (ADR-0011).
+
 Faces are compared across all days. Appearance (clothing and shape) is compared
 only between clips started within `identity.body_hours` (default 6) of each
 other, against what somebody named and against tracks recognised by face. An
-appearance match is only ever "possible" and is never itself a source for
-further matches. Suggestions are re-evaluated when somebody is named or a face
+appearance match is never itself a source for further matches. Suggestions are re-evaluated when somebody is named or a face
 is recognised.
 
 The review page shows one card per visit: sightings from one camera, at most ten

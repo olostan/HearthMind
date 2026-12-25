@@ -50,6 +50,7 @@ export const uk: Record<Key, string> = {
   'review.group': 'Група {n}: схоже, це хтось один ({count})', 'review.singles': 'Поодинокі', 'review.showAll': 'Показати всі {n}',
   'review.visit': 'Один візит: фото {n} з {total}. Торкніться фото, щоб виключити його; утримуйте, щоб збільшити.', 'review.picture': 'Фото {n}',
   'review.include': 'Враховувати це фото', 'review.previous': 'Попереднє', 'review.next': 'Наступне',
+  'review.auto': 'Підписано автоматично ({n})', 'review.autoNote': 'Сильні збіги з тими, кого ви підписали. Їхні імена вже використовуються. Натисніть ім’я, щоб підтвердити чи виправити.',
   'review.looks': 'Схоже на: {name}', 'review.confirm': 'Підтвердити ({n}): {name}', 'review.selected': 'Вибрано: {n}', 'review.addFirst': 'Спочатку додайте родину, а потім натискайте ім’я під кожним фото.',
   'review.intro': 'Натисніть ім’я під кожним фото. Залишити невідомим — теж правильна відповідь.', 'review.empty': 'Нічого перевіряти.', 'review.keepUnknown': 'Залишити невідомим', 'review.watch': 'Переглянути',
   'people.add': 'Додати', 'people.kind': 'Тип', 'people.name': 'Ім’я', 'people.aliases': 'Інші імена (через кому)', 'people.empty': 'Ще нікого не зареєстровано.', 'people.sightings': 'Історія', 'people.noSightings': 'Появ не зафіксовано. Це не означає, що їх там ніколи не було.',
