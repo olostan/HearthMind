@@ -327,6 +327,20 @@ func (c *Core) NameTracks(ctx context.Context, userID string, trackIDs []string,
 	return err
 }
 
+// Recategorise corrects what several tracks are, for example a child the
+// detector took for a dog.
+func (c *Core) Recategorise(ctx context.Context, userID string, trackIDs []string, category string) error {
+	if len(trackIDs) == 0 || len(trackIDs) > 200 {
+		return invalid("between 1 and 200 tracks")
+	}
+	in := make([]Correction, len(trackIDs))
+	for i, id := range trackIDs {
+		in[i] = Correction{Type: "category", TrackID: id, Category: category}
+	}
+	_, err := c.correctAll(ctx, userID, in)
+	return err
+}
+
 func (c *Core) correctAll(ctx context.Context, userID string, in []Correction) ([]string, error) {
 	var ids []string
 	assets := map[string]string{} // asset -> camera
@@ -353,9 +367,17 @@ func (c *Core) correctAll(ctx context.Context, userID string, in []Correction) (
 	if err != nil {
 		return nil, err
 	}
+	recategorised := slices.ContainsFunc(in, func(one Correction) bool { return one.Type == "category" })
 	for assetID := range assets {
 		if err := c.Reproject(ctx, assetID); err != nil {
 			return nil, err
+		}
+		// A person is recognised from other things than a pet, so look again.
+		if recategorised {
+			if err := c.Reprocess(ctx, userID, assetID, []string{"identify"}); err != nil &&
+				!errors.Is(err, ErrForbidden) && !errors.Is(err, ErrConflict) {
+				return nil, err
+			}
 		}
 	}
 	return ids, nil

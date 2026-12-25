@@ -74,4 +74,17 @@ func TestNamingSeveralPeopleAtOnceFromTheirPictures(t *testing.T) {
 	if count() != before+1 {
 		t.Fatalf("unchanged suggestions were rewritten: %d -> %d", before, count())
 	}
+
+	// A child taken for a dog is corrected and looked at again as a person.
+	fourth := w.importClip("yard", w.now.Add(-20*time.Minute))
+	w.process("dog")
+	w.identify("pet", 3)
+	dog := w.asset(fourth).Tracks[0]
+	w.call("POST", "/api/v1/corrections/batch", map[string]any{"track_ids": []string{dog.ID}, "category": "person"}, 200, nil)
+	if got := w.asset(fourth).Tracks[0]; got.Category != "person" {
+		t.Fatalf("category not corrected: %+v", got)
+	}
+	if w.claim("identify") == nil {
+		t.Fatal("the clip must be looked at again")
+	}
 }

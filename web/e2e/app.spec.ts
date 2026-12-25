@@ -70,6 +70,12 @@ test('a suggested name is confirmed in one tap from the picture', async ({ page 
   await expect(page.getByText('Nothing needs review.')).toBeVisible();
 });
 
+test('a child taken for a dog is corrected in one tap', async ({ page }) => {
+  await login(page, '/review');
+  await page.getByRole('button', { name: 'It’s a person' }).click();
+  await expect(page.getByRole('checkbox', { name: /^Person/ })).toBeVisible();
+});
+
 test('review can leave a subject unknown', async ({ page }) => {
   await login(page, '/review');
   await page.getByRole('button', { name: 'Leave unknown' }).click();

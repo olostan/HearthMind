@@ -41,6 +41,7 @@ export const uk: Record<Key, string> = {
   'search.source.description': 'опис (припущення)', 'search.source.transcript': 'транскрипт', 'search.source.label': 'мітка', 'search.source.note': 'ваша нотатка',
   'episodes.empty': 'За цей період епізодів немає.', 'episodes.note': 'Примітка', 'episodes.revision': 'Редакція {n}', 'episodes.split': 'Розділити звідси', 'episodes.split.confirm': 'Цей запис і всі пізніші утворять новий епізод. Продовжити?',
   'episodes.merge': 'Об’єднати вибрані', 'episodes.merge.confirm': 'Об’єднати вибрані епізоди в один?', 'episodes.select': 'Вибрати епізод {when}', 'episodes.open': 'Подробиці',
+  'review.isPerson': 'Це людина', 'review.arePeople': 'Це люди',
   'review.group': 'Група {n}: схоже, це хтось один ({count})', 'review.singles': 'Поодинокі', 'review.showAll': 'Показати всі {n}',
   'review.looks': 'Схоже на: {name}', 'review.confirm': 'Підтвердити ({n}): {name}', 'review.selected': 'Вибрано: {n}', 'review.addFirst': 'Спочатку додайте родину, а потім натискайте ім’я під кожним фото.',
   'review.intro': 'Натисніть ім’я під кожним фото. Залишити невідомим — теж правильна відповідь.', 'review.empty': 'Нічого перевіряти.', 'review.keepUnknown': 'Залишити невідомим', 'review.watch': 'Переглянути',

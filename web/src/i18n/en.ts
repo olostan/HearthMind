@@ -40,6 +40,7 @@ export const en = {
   'search.source.description': 'description (inferred)', 'search.source.transcript': 'transcript', 'search.source.label': 'label', 'search.source.note': 'your note',
   'episodes.empty': 'No episodes in this range.', 'episodes.note': 'Note', 'episodes.revision': 'Revision {n}', 'episodes.split': 'Split from here', 'episodes.split.confirm': 'This clip and all later ones will form a new episode. Continue?',
   'episodes.merge': 'Merge selected', 'episodes.merge.confirm': 'Merge the selected episodes into one?', 'episodes.select': 'Select episode {when}', 'episodes.open': 'Details',
+  'review.isPerson': 'It’s a person', 'review.arePeople': 'They are people',
   'review.group': 'Group {n}: looks like one subject ({count})', 'review.singles': 'Seen once', 'review.showAll': 'Show all {n}',
   'review.looks': 'Looks like {name}', 'review.confirm': 'Confirm {n} as {name}', 'review.selected': '{n} selected', 'review.addFirst': 'Add your family first, then tap a name under each picture.',
   'review.intro': 'Tap a name under each picture. Leaving someone unknown is a valid answer.', 'review.empty': 'Nothing needs review.', 'review.keepUnknown': 'Leave unknown', 'review.watch': 'Watch',

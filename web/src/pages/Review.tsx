@@ -9,6 +9,7 @@ import { useI18n } from '../i18n';
 import { AFFECTED } from './Clip';
 
 type Name = (ids: string[], entity: string | null) => void;
+type People = (ids: string[]) => void;
 
 // A group is named only as far as it is on screen; the rest appears afterwards.
 const SHOWN = 12;
@@ -30,8 +31,8 @@ function Picture({ item }: { item: ReviewItem }) {
   </span>;
 }
 
-function Item({ item, entities, name, busy, selected, toggle }: {
-  item: ReviewItem; entities: Entity[]; name: Name; busy: boolean; selected: boolean; toggle: () => void;
+function Item({ item, entities, name, people, busy, selected, toggle }: {
+  item: ReviewItem; entities: Entity[]; name: Name; people: People; busy: boolean; selected: boolean; toggle: () => void;
 }) {
   const { t, dateTime } = useI18n();
   const category = useCategory();
@@ -46,6 +47,7 @@ function Item({ item, entities, name, busy, selected, toggle }: {
     {item.candidates.map((c, i) => <Identity key={i} id={c} />)}
     <div className="row names">
       {entities.filter((e) => fits(item, e)).map((e) => <button key={e.id} type="button" disabled={busy} onClick={() => name([item.track_id], e.id)}>{e.name}</button>)}
+      {item.category !== 'person' && <button type="button" disabled={busy} onClick={() => people([item.track_id])}>{t('review.isPerson')}</button>}
       <button type="button" className="link" disabled={busy} onClick={() => name([item.track_id], null)}>{t('review.keepUnknown')}</button>
     </div>
   </li>;
@@ -59,6 +61,8 @@ function Queue({ items, entities }: { items: ReviewItem[]; entities: Entity[] })
   const send = useAction((v: { ids: string[]; entity: string | null }) =>
     api('/corrections/batch', { method: 'POST', body: { track_ids: v.ids, entity_id: v.entity } }), AFFECTED);
   const name: Name = (ids, entity) => send.mutate({ ids, entity });
+  const correct = useAction((ids: string[]) => api('/corrections/batch', { method: 'POST', body: { track_ids: ids, category: 'person' } }), AFFECTED);
+  const people: People = (ids) => correct.mutate(ids);
   const suggestion = (i: ReviewItem) => entities.find((e) => e.id === i.candidates[0]?.entity_id && fits(i, e));
   const unsuggested = items.filter((i) => !suggestion(i));
   const groups = [...new Set(unsuggested.map((i) => i.group).filter(Boolean))]
@@ -69,7 +73,7 @@ function Queue({ items, entities }: { items: ReviewItem[]; entities: Entity[] })
   const selected = (i: ReviewItem) => (Boolean(suggestion(i)) || grouped.has(i.track_id)) !== flipped.has(i.track_id);
   const toggle = (id: string) => setFlipped((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; });
   const cards = (list: ReviewItem[]) => <ul className="plain grid people">
-    {list.map((i) => <Item key={i.track_id} item={i} entities={entities} name={name} busy={send.isPending}
+    {list.map((i) => <Item key={i.track_id} item={i} entities={entities} name={name} people={people} busy={send.isPending || correct.isPending}
       selected={selected(i)} toggle={() => toggle(i.track_id)} />)}
   </ul>;
   const visible = (key: string, list: ReviewItem[]) => (expanded.has(key) ? list : list.slice(0, SHOWN));
@@ -79,11 +83,14 @@ function Queue({ items, entities }: { items: ReviewItem[]; entities: Entity[] })
     <strong>{label}</strong>
     {entities.filter((e) => chosen.length > 0 && chosen.every((i) => fits(i, e))).map((e) =>
       <button key={e.id} type="button" disabled={send.isPending} onClick={() => name(chosen.map((i) => i.track_id), e.id)}>{e.name}</button>)}
+    {chosen.length > 0 && chosen.every((i) => i.category !== 'person') &&
+      <button type="button" disabled={correct.isPending} onClick={() => people(chosen.map((i) => i.track_id))}>{t('review.arePeople')}</button>}
     <button type="button" disabled={send.isPending || chosen.length === 0} onClick={() => name(chosen.map((i) => i.track_id), null)}>{t('review.keepUnknown')}</button>
   </div>;
   const chosenSingles = singles.filter(selected);
   return <>
     <ActionStatus m={send} ok={t('correct.saved')} />
+    <ActionStatus m={correct} ok={t('correct.saved')} />
     {entities.map((e) => {
       const group = items.filter((i) => suggestion(i)?.id === e.id);
       if (group.length === 0) return null;

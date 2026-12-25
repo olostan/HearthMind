@@ -525,9 +525,13 @@ func (s *Server) Handler() http.Handler {
 		var in struct {
 			TrackIDs []string `json:"track_ids"`
 			EntityID *string  `json:"entity_id"`
+			Category string   `json:"category"` // set instead of entity_id to correct what they are
 		}
 		if err := body(w, r, &in); err != nil {
 			return nil, err
+		}
+		if in.Category != "" {
+			return map[string]any{}, c.Recategorise(ctx(r), ses.user.ID, in.TrackIDs, in.Category)
 		}
 		return map[string]any{}, c.NameTracks(ctx(r), ses.user.ID, in.TrackIDs, in.EntityID)
 	})
