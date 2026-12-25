@@ -76,7 +76,7 @@ export interface Restrictions { no_identify: boolean; no_routines: boolean }
 export interface ReviewItem {
   track_id: string; asset_id: string; category: string; start: string | null; camera_name: string; candidates: IdentityRef[];
   picture: { x: number; y: number; w: number; h: number } | null;
-  group: string; visit: string; auto?: boolean;
+  group: string; visit: string; auto?: boolean; labelled?: string;
 }
 export interface SearchItem { clip: Clip; snippet: string; source: 'description' | 'transcript' | 'label' | 'note' }
 export interface SearchResult extends List<SearchItem> { mode: 'hybrid' | 'lexical' }

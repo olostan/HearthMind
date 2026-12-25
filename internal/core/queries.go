@@ -49,6 +49,8 @@ type ReviewItem struct {
 	Visit string `json:"visit"`
 	// Auto marks a name already in use without anybody having confirmed it.
 	Auto bool `json:"auto"`
+	// Labelled is the name somebody gave, on sightings whose label looks wrong.
+	Labelled string `json:"labelled,omitempty"`
 }
 
 // Recognising counts clips whose people are not yet ready for review.

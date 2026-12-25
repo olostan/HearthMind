@@ -512,6 +512,9 @@ func (s *Server) Handler() http.Handler {
 		recognising, err := c.Recognising(ctx(r))
 		return map[string]any{"items": items, "next_cursor": nil, "recognising": recognising}, err
 	})
+	h("GET /api/v1/review/doubts", func(_ http.ResponseWriter, r *http.Request, _ session) (any, error) {
+		return list(c.Doubts(ctx(r)))
+	})
 	h("GET /api/v1/tracks/{id}/picture", func(w http.ResponseWriter, r *http.Request, _ session) (any, error) {
 		picture, err := c.PictureJPEG(ctx(r), id(r))
 		if err != nil {

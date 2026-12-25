@@ -59,6 +59,10 @@ type Core struct {
 	lastSweep time.Time // only the housekeeping loop and startup use it
 	storyHeld sync.Map  // day -> time.Time of a failed automatic story
 
+	doubtMu  sync.Mutex
+	doubtKey uint64 // of the labels the doubts were found in
+	doubts   []ReviewItem
+
 	trainMu sync.Mutex
 	trained map[string]*classifier // by model revision; rebuilt when samples change
 }

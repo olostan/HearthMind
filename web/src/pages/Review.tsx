@@ -113,6 +113,7 @@ function Item({ visit, entities, answer, kept, keep, ticked, tick, confirm }: {
         </div>
       </Modal>}
     </>}
+    {item.labelled && <p><strong>{t('review.youSaid', { name: item.labelled })}</strong></p>}
     {item.candidates.map((c, i) => <Identity key={i} id={c} />)}
     <div className="row names">
       <Answers items={chosen} entities={entities} answer={answer} />
@@ -223,6 +224,29 @@ function Queue({ items, entities }: { items: ReviewItem[]; entities: Entity[] })
   </>;
 }
 
+/** Labels worth a second look. Finding them takes a while, so only on request. */
+function Doubts({ entities }: { entities: Entity[] }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const q = useQuery({ queryKey: ['doubts'], queryFn: () => api<List<ReviewItem>>('/review/doubts'), enabled: open });
+  const send = useAction(async (v: { ids: string[]; category?: string; entity?: string | null }) => {
+    if (v.category) await api('/corrections/batch', { method: 'POST', body: { track_ids: v.ids, category: v.category } });
+    if (v.entity !== undefined) await api('/corrections/batch', { method: 'POST', body: { track_ids: v.ids, entity_id: v.entity } });
+  }, [...AFFECTED, 'doubts']);
+  return <section aria-label={t('review.doubts')}>
+    <h2>{t('review.doubts')}</h2>
+    <p className="muted">{t('review.doubtsNote')}</p>
+    {!open ? <button type="button" onClick={() => setOpen(true)}>{t('review.findDoubts')}</button>
+      : <Loaded q={q}>{(l) => l.items.length === 0 ? <p>{t('review.noDoubts')}</p> : <>
+        <ActionStatus m={send} ok={t('correct.saved')} />
+        <ul className="plain grid people">
+          {l.items.map((i) => <Item key={i.track_id} visit={[i]} entities={entities} answer={(ids, a) => send.mutate({ ids, ...a })}
+            kept={() => true} keep={() => {}} ticked />)}
+        </ul>
+      </>}</Loaded>}
+  </section>;
+}
+
 export function Review() {
   const { t } = useI18n();
   const q = useQuery({ queryKey: ['review'], queryFn: () => api<List<ReviewItem> & { recognising?: number }>('/review'),
@@ -234,6 +258,7 @@ export function Review() {
     <Loaded q={entities}>{(people) => <>
       {people.items.length === 0 && <p className="notice">{t('review.addFirst')} <Link to="/people">{t('nav.people')}</Link></p>}
       <Loaded q={q}>{(l) => l.items.length === 0 ? <p>{t('review.empty')}</p> : <Queue items={l.items} entities={people.items} />}</Loaded>
+      {people.items.length > 0 && <Doubts entities={people.items} />}
     </>}</Loaded>
   </Page>;
 }
