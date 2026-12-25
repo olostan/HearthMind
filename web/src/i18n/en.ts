@@ -52,7 +52,7 @@ export const en = {
   'review.include': 'Include this picture', 'review.previous': 'Previous', 'review.next': 'Next',
   'review.auto': 'Named automatically ({n})', 'review.autoNote': 'Strong matches with people you labelled. Their names are already used. Tap a name to confirm or correct one.',
   'review.recognising': '{n} recordings are still being recognised. Their pictures appear here when ready.',
-  'review.looks': 'Looks like {name}', 'review.confirm': 'Confirm {n} as {name}', 'review.selected': '{n} selected', 'review.addFirst': 'Add your family first, then tap a name under each picture.',
+  'review.looks': 'Looks like {name}', 'review.confirm': 'Confirm {n} as {name}', 'review.saving': 'Saving {n} pictures and matching the rest again…', 'review.selected': '{n} selected', 'review.addFirst': 'Add your family first, then tap a name under each picture.',
   'review.intro': 'Tap a name under each picture. Leaving someone unknown is a valid answer.', 'review.empty': 'Nothing needs review.', 'review.keepUnknown': 'Leave unknown', 'review.watch': 'Watch',
   'people.add': 'Add', 'people.kind': 'Kind', 'people.name': 'Name', 'people.aliases': 'Other names (comma separated)', 'people.empty': 'Nobody is enrolled yet.', 'people.sightings': 'History', 'people.noSightings': 'No sightings recorded. This does not mean they were never there.',
   'people.forget': 'Forget', 'people.forget.confirm': 'Forget {name}? Identity samples and links are removed and future matching stops. Videos themselves are not deleted.',
