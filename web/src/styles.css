@@ -127,3 +127,13 @@ dl.facts dt { font-weight: 700; } dl.facts dd { margin: 0; min-width: 0; }
 .receipt-image { display: block; max-width: 100%; height: auto; margin: 0 auto; }
 .dispatch { white-space: pre-wrap; }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
+
+.tiles { list-style: none; padding: 0; display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); }
+.tile { display: block; height: 100%; border: 1px solid var(--border); border-radius: .5rem; overflow: hidden; background: var(--surface); color: var(--text); text-decoration: none; }
+.tile img, .tile .thumb-missing { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+.tile-text { display: flex; flex-direction: column; gap: .2rem; padding: .5rem; }
+.step { max-width: 40rem; } .step summary { cursor: pointer; min-height: 2.75rem; } .step-title { display: inline; font-size: 1.05rem; margin: 0; }
+progress { width: 100%; max-width: 40rem; }
+.check-line { display: flex; gap: 1rem; justify-content: space-between; align-items: center; border-left: 4px solid var(--border); padding-left: .75rem; }
+.check-fail { border-left-color: #c0392b; } .check-warn { border-left-color: #b9770e; } .check-ok { border-left-color: #1e8449; }
+.button { display: inline-flex; align-items: center; min-height: 2.75rem; }

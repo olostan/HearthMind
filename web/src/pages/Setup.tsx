@@ -1,13 +1,14 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { api } from '../api/client';
-import type { List, RingCamera, RingStatus } from '../api/types';
-import { ActionStatus, Card, Field, Loaded, Page, useAction } from '../components/ui';
+import type { Camera, List, Overview, RingCamera, RingStatus } from '../api/types';
+import { ActionStatus, Field, Loaded, Page, useAction } from '../components/ui';
 import { useI18n } from '../i18n';
 import { useSession } from '../Shell';
+import { Retention } from './Privacy';
 
-const AFFECTED = ['ring', 'ring-cameras', 'cameras', 'privacy', 'system', 'coverage'];
+const AFFECTED = ['ring', 'ring-cameras', 'cameras', 'privacy', 'system', 'coverage', 'overview', 'diagnostics'];
 
 function SignIn() {
   const { t } = useI18n();
@@ -87,23 +88,73 @@ function Downloads({ ring }: { ring: RingStatus }) {
   </>;
 }
 
+function Backup({ done }: { done: boolean }) {
+  const { t } = useI18n();
+  const [key, setKey] = useState('');
+  const save = useAction(async (dir: string) => setKey((await api<{ key: string }>('/setup/backup', { method: 'POST', body: { dir } })).key), AFFECTED);
+  if (key) return <>
+    <p className="notice warn">{t('setup.backup.key')}</p>
+    <p className="dispatch"><code>{key}</code></p>
+    <div className="row">
+      <a className="button" download="hearthmind-backup-key.txt" href={`data:text/plain,${encodeURIComponent(key + '\n')}`}>{t('setup.backup.save')}</a>
+      <button type="button" onClick={() => setKey('')}>{t('setup.backup.saved')}</button>
+    </div>
+  </>;
+  return <form onSubmit={(e) => { e.preventDefault(); save.mutate(String(new FormData(e.currentTarget).get('dir'))); }}>
+    <p>{t(done ? 'setup.backup.on' : 'setup.backup.intro')}</p>
+    <Field label={t('setup.backup.folder')}><input name="dir" required placeholder="/mnt/backup/hearthmind" autoComplete="off" /></Field>
+    <button type="submit" disabled={save.isPending}>{t(done ? 'setup.backup.replace' : 'setup.backup.on.button')}</button>
+    <ActionStatus m={save} />
+  </form>;
+}
+
+/** One numbered step; the first unfinished one is open. */
+function Step({ n, title, done, open, children }: { n: number; title: string; done: boolean; open: boolean; children: ReactNode }) {
+  const { t } = useI18n();
+  return <details className="card step" open={open}>
+    <summary><h2 className="step-title">{n}. {title}</h2> <span className="chip">{t(done ? 'setup.done' : 'setup.todo')}</span></summary>
+    {children}
+  </details>;
+}
+
 export function SetupPage() {
   const { t } = useI18n();
   const { admin } = useSession();
-  const q = useQuery({
+  const ringQ = useQuery({
     queryKey: ['ring'], enabled: admin, queryFn: () => api<RingStatus>('/ring'),
     refetchInterval: (query) => (query.state.data?.syncing ? 3_000 : 30_000),
   });
+  const overview = useQuery({ queryKey: ['overview'], enabled: admin, queryFn: () => api<Overview>('/overview'), refetchInterval: 15_000 });
+  const cameras = useQuery({ queryKey: ['cameras'], enabled: admin, queryFn: () => api<List<Camera>>('/cameras') });
   if (!admin) return <Page title={t('nav.setup')}><p>{t('privacy.adminOnly')}</p></Page>;
   return <Page title={t('nav.setup')}>
-    <Loaded q={q}>{(ring) => !ring.configured ? <p className="notice warn">{t('setup.notRunning')}</p> : <div className="columns">
-      <div>
-        <Card title={t('setup.signin')}>
-          {ring.authenticated ? <p>{t('setup.signedIn')}</p> : <SignIn />}
-        </Card>
-        {ring.authenticated && <Card title={t('setup.cameras')}><Cameras /></Card>}
-      </div>
-      <div>{ring.authenticated && <Card title={t('setup.downloads')}><Downloads ring={ring} /></Card>}</div>
-    </div>}</Loaded>
+    <Loaded q={ringQ}>{(ring) => <Loaded q={overview}>{(o) => {
+      const recorded = cameras.data?.items.filter((c) => c.policy.capture) ?? [];
+      const steps: { title: string; done: boolean; body: ReactNode }[] = [
+        { title: t('setup.signin'), done: ring.authenticated,
+          body: !ring.configured ? <p className="notice warn">{t('setup.notRunning')}</p> : ring.authenticated ? <p>{t('setup.signedIn')}</p> : <SignIn /> },
+        { title: t('setup.cameras'), done: ring.allowed.length > 0,
+          body: ring.authenticated ? <Cameras /> : <p>{t('setup.signinFirst')}</p> },
+        { title: t('setup.retention'), done: recorded.length > 0 && recorded.every((c) => !!c.retain_days),
+          body: <>
+            <p>{t('setup.retention.intro')}</p>
+            {recorded.map((c) => <div key={c.id}><h3>{c.name}</h3><Retention camera={c} admin /></div>)}
+          </> },
+        { title: t('setup.backup'), done: o.backup, body: <Backup done={o.backup} /> },
+        { title: t('setup.downloads'), done: o.clips > 0,
+          body: ring.authenticated ? <Downloads ring={ring} /> : <p>{t('setup.signinFirst')}</p> },
+        { title: t('setup.family'), done: o.people > 0,
+          body: <><p>{t('setup.family.intro')}</p><p><Link to="/people">{t('nav.people')}</Link></p></> },
+        { title: t('setup.name'), done: o.recognised > 0,
+          body: <><p>{t('setup.name.intro')}</p><p><Link to="/clips">{t('nav.clips')}</Link> · <Link to="/review">{t('nav.review')}</Link></p></> },
+      ];
+      // Retention and backup can be left for later without hiding the steps after them.
+      const next = steps.findIndex((s) => !s.done);
+      return <>
+        <p role="status">{t('setup.progress', { done: steps.filter((s) => s.done).length, total: steps.length })} <Link to="/check">{t('nav.check')}</Link></p>
+        <progress value={steps.filter((s) => s.done).length} max={steps.length} aria-label={t('nav.setup')} />
+        {steps.map((s, i) => <Step key={i} n={i + 1} title={s.title} done={s.done} open={i === next}>{s.body}</Step>)}
+      </>;
+    }}</Loaded>}</Loaded>
   </Page>;
 }

@@ -249,6 +249,10 @@ function api(req, res, url, body) {
   if (p === '/supplies') return list(db.notes.flatMap((n) => (n.items ?? []).map((i) => ({ name: i.name, status: n.kind === 'ran_out' ? 'likely_low' : 'likely_available', basis: 'user_said', since: n.occurred_at, note_ids: [n.id], explanation: 'From your note.' }))));
   if (p === '/privacy') return send(200, { pause: db.pause, cameras: db.cameras, cloud: db.cloud, visitor_retention_hours: 72 });
   if (p === '/privacy/pause') { if (role !== 'admin') return fail(403, 'forbidden', 'admin only'); db.pause = body.pause; return send(200, { pause: db.pause }); }
+  if (p === '/overview') return send(200, { clips: db.ring?.cameras.some((c) => c.selected) ? 3 : 0, analysed: 3, pending: 0, failed: 0, people: 2, recognised: 1, backup: !!db.backup });
+  if (p === '/diagnostics') return list([{ id: 'database', code: 'database.ok', status: 'ok' }, { id: 'jobs', code: 'jobs.failed', status: 'fail', params: { n: 2 }, fix: 'retry' }, { id: 'backup', code: 'backup.off', status: 'warn', fix: '/setup' }]);
+  if (p === '/diagnostics/retry') return send(200, { retried: 2 });
+  if (p === '/setup/backup') { db.backup = body.dir; return send(200, { key: 'AGE-SECRET-KEY-SYNTHETIC' }); }
   if (p.startsWith('/ring')) {
     const ring = db.ring ??= { authenticated: false, auto: false, cameras: [{ ref: '123', name: 'Front door', has_subscription: true, selected: false, identity: false }] };
     if (p === '/ring') return send(200, { configured: true, authenticated: ring.authenticated, status: 'ok', syncing: false, auto: ring.auto, disabled: false, blocked: '', last_cycle_at: '', allowed: ring.cameras.filter((c) => c.selected).map((c) => c.ref), events: {} });

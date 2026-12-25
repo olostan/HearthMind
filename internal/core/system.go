@@ -122,7 +122,11 @@ func (c *Core) health(ctx context.Context) (health, error) {
 	if failed > 0 {
 		alert("jobs_failed", "warning", fmt.Sprintf("%d processing job(s) failed permanently", failed), c.now())
 	}
-	if c.Cfg.Backup.Dir == "" {
+	backup, err := c.BackupConfig(ctx)
+	if err != nil {
+		return none, err
+	}
+	if backup.Dir == "" {
 		alert("backup_off", "info", "Scheduled backup is not configured; a disk failure would lose everything", c.now())
 	} else {
 		status, err := c.setting(ctx, c.DB.Read, "backup.last_status", "")

@@ -727,6 +727,7 @@ func (s *Server) Handler() http.Handler {
 		writeJSON(w, 200, map[string]string{"status": "ready"})
 	})
 	s.ringRoutes(a)
+	s.setupRoutes(h, a)
 	mux.HandleFunc("GET /metrics", s.metrics)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) { writeError(w, core.ErrNotFound) })
 	mux.HandleFunc("/internal/", func(w http.ResponseWriter, _ *http.Request) { writeError(w, core.ErrNotFound) })

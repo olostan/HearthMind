@@ -306,8 +306,12 @@ func (c *Core) Transparency(ctx context.Context) (t Transparency, err error) {
 	if t.Outbound.Cloud, err = c.CloudStatus(ctx); err != nil {
 		return t, err
 	}
-	t.Backup.Configured = c.Cfg.Backup.Dir != "" && len(c.Cfg.Backup.Recipients) > 0
-	t.Backup.IncludeEvidence = c.Cfg.Backup.IncludeEvidence
+	backup, err := c.BackupConfig(ctx)
+	if err != nil {
+		return t, err
+	}
+	t.Backup.Configured = backup.Dir != "" && len(backup.Recipients) > 0
+	t.Backup.IncludeEvidence = backup.IncludeEvidence
 	t.LocalModelServer = c.Cfg.ModelServer.Trusted && c.Cfg.ModelServer.URL != ""
 	return t, nil
 }

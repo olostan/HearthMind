@@ -14,7 +14,8 @@ export function useSession() {
 
 export const NAV: { to: string; key: Key; primary?: boolean }[] = [
   { to: '/', key: 'nav.today', primary: true },
-  { to: '/timeline', key: 'nav.timeline', primary: true },
+  { to: '/clips', key: 'nav.clips', primary: true },
+  { to: '/timeline', key: 'nav.timeline' },
   { to: '/ask', key: 'nav.ask', primary: true },
   { to: '/review', key: 'nav.review', primary: true },
   { to: '/episodes', key: 'nav.episodes' },
@@ -26,6 +27,7 @@ export const NAV: { to: string; key: Key; primary?: boolean }[] = [
   { to: '/system', key: 'nav.system' },
   { to: '/privacy', key: 'nav.privacy' },
   { to: '/setup', key: 'nav.setup' },
+  { to: '/check', key: 'nav.check' },
 ];
 
 export function LanguageSelect() {

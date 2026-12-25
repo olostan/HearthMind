@@ -43,6 +43,11 @@ warns once. Anyone on that network can reach the sign-in page; worker routes and
 metrics are not served there. Delete `lan.crt` and `lan.key` and run the
 installer again if the computer's address changes.
 
+**After the first account**, everything else can be done in the web app: the
+Setup page walks through Ring, cameras, retention, backup, downloads and naming
+people; System check shows what is wrong and how to fix it. A backup chosen
+there applies only when the configuration file has no `backup.dir`.
+
 **Ring from the web app:** an administrator signs in to Ring, chooses cameras and
 starts downloads on the Setup page. Downloading repeats on its own only after
 "Keep downloading" is switched on.

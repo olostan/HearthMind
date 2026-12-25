@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/olostan/HearthMind/internal/config"
@@ -65,4 +66,39 @@ func TestRingSetup(t *testing.T) {
 	w.login("adult")
 	w.call("GET", "/api/v1/ring", nil, 403, nil)
 	w.call("PUT", "/api/v1/ring/cameras", choose, 403, nil)
+}
+
+func TestSystemCheckAndBackupSetup(t *testing.T) {
+	w := newWorld(t)
+	type check struct{ ID, Code, Status string }
+	codes := func() map[string]string {
+		var out struct{ Items []check }
+		w.call("GET", "/api/v1/diagnostics", nil, 200, &out)
+		m := map[string]string{}
+		for _, c := range out.Items {
+			m[c.ID] = c.Code
+		}
+		return m
+	}
+	before := codes()
+	for id, want := range map[string]string{"backup": "backup.off", "worker": "worker.silent", "ring": "ring.down", "cameras": "cameras.none"} {
+		if before[id] != want {
+			t.Errorf("%s: %s, want %s", id, before[id], want)
+		}
+	}
+	w.call("POST", "/api/v1/setup/backup", map[string]string{"dir": "relative"}, 422, nil)
+	w.call("POST", "/api/v1/setup/backup", map[string]string{"dir": filepath.Join(w.c.Cfg.DataDir, "inside")}, 422, nil)
+	var out struct{ Key string }
+	w.call("POST", "/api/v1/setup/backup", map[string]string{"dir": t.TempDir()}, 200, &out)
+	if !strings.HasPrefix(out.Key, "AGE-SECRET-KEY-") {
+		t.Fatal("no key returned")
+	}
+	_, err := w.c.RunBackup(w.ctx)
+	w.ok(err)
+	if got := codes()["backup"]; got != "backup.ok" {
+		t.Errorf("backup after a run: %s", got)
+	}
+	w.login("adult")
+	w.call("GET", "/api/v1/diagnostics", nil, 403, nil)
+	w.call("GET", "/api/v1/overview", nil, 200, nil)
 }

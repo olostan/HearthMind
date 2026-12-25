@@ -148,3 +148,5 @@ export interface RingStatus {
   blocked: string; last_cycle_at: string; allowed: string[]; events: Record<string, number>;
 }
 export interface RingCamera { ref: string; name: string; has_subscription: boolean; selected: boolean; identity: boolean }
+export interface Overview { clips: number; analysed: number; pending: number; failed: number; people: number; recognised: number; backup: boolean }
+export interface Check { id: string; code: string; status: 'ok' | 'warn' | 'fail' | 'info'; params?: Record<string, unknown>; fix?: string }

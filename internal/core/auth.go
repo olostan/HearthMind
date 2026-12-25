@@ -156,5 +156,11 @@ func (c *Core) WorkerName(ctx context.Context, token string) (string, error) {
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", ErrAuth
 	}
+	if err == nil {
+		// At most one write a minute; a missed one only makes the worker look older.
+		_, werr := c.DB.Write.ExecContext(ctx, "UPDATE workers SET last_seen_at=? WHERE name=? AND COALESCE(last_seen_at,0)<?",
+			c.now(), name, c.now()-60_000)
+		err = werr
+	}
 	return name, err
 }

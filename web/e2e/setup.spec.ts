@@ -9,11 +9,26 @@ test('an administrator connects Ring from the setup page', async ({ page }) => {
   await page.getByRole('button', { name: 'Sign in to Ring' }).click();
   await page.getByLabel('Two-factor code').fill('000000');
   await page.getByRole('button', { name: 'Sign in to Ring' }).click();
-  await expect(page.getByText('Signed in to Ring.')).toBeVisible();
+  // Signing in completes the first step and opens the next one.
+  await expect(page.getByLabel('Front door')).toBeVisible();
   const download = page.getByRole('button', { name: 'Download a batch now' });
-  await expect(download).toBeDisabled();
   await page.getByLabel('Front door').check();
   await page.getByLabel('Recognise people and pets on Front door').check();
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  // Choosing a camera completes that step; downloads are then possible.
+  await page.getByText('Downloads', { exact: false }).first().click();
   await expect(download).toBeEnabled();
+  await page.getByText('Backup', { exact: false }).first().click();
+  await page.getByLabel('Backup folder on the computer').fill('/mnt/backup');
+  await page.getByRole('button', { name: 'Turn backup on' }).click();
+  await expect(page.getByText('AGE-SECRET-KEY-SYNTHETIC')).toBeVisible();
+});
+
+test('the system check offers a fix and clips are browsable', async ({ page }) => {
+  await login(page);
+  await page.goto('/check');
+  await expect(page.getByText('2 processing tasks failed.')).toBeVisible();
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await page.goto('/clips');
+  await expect(page.locator('.tile').first()).toBeVisible();
 });

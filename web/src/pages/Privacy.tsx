@@ -12,7 +12,7 @@ import { getZone } from '../lib/format';
 
 const AFFECTED = ['privacy', 'cameras', 'timeline', 'asset', 'system', 'transparency', 'coverage'];
 
-function Retention({ camera, admin }: { camera: Camera; admin: boolean }) {
+export function Retention({ camera, admin }: { camera: Camera; admin: boolean }) {
   const { t } = useI18n();
   const current = camera.retain_days ?? 0;
   const [draft, setDays] = useState<string | null>(null);

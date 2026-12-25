@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router';
 import { api } from '../api/client';
-import type { Belief, Digest, Insight, List, Pattern, State, System } from '../api/types';
+import type { Belief, Digest, Insight, List, Overview, Pattern, State, System } from '../api/types';
 import { CoverageNote, EvidenceLinks, Statements } from '../components/domain';
 import { ActionStatus, Card, Loaded, Page, useAction } from '../components/ui';
 import { useI18n } from '../i18n';
+import { useSession } from '../Shell';
 import { percent, today } from '../lib/format';
 
 function Beliefs({ title, items }: { title: string; items: Belief[] }) {
@@ -32,7 +34,11 @@ export function Today() {
   const patterns = useQuery({ queryKey: ['patterns'], queryFn: () => api<List<Pattern>>('/patterns') });
   const dismiss = useAction((id: string) => api(`/insights/${id}/dismiss`, { method: 'POST' }), ['insights']);
 
+  const { admin } = useSession();
+  const overview = useQuery({ queryKey: ['overview'], enabled: admin, queryFn: () => api<Overview>('/overview') });
+  const unfinished = overview.data && (overview.data.clips === 0 || overview.data.people === 0 || overview.data.recognised === 0);
   return <Page title={t('nav.today')}>
+    {unfinished && <p className="notice"><Link to="/setup">{t('today.finishSetup')}</Link></p>}
     <div className="columns">
       <div>
         <Card title={t('today.attention')}>

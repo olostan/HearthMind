@@ -17,6 +17,7 @@ import (
 
 	"filippo.io/age"
 
+	"github.com/olostan/HearthMind/internal/config"
 	"github.com/olostan/HearthMind/internal/db"
 	"github.com/olostan/HearthMind/internal/evidence"
 )
@@ -45,9 +46,9 @@ func NewBackupKey(path string) (string, error) {
 	return id.Recipient().String(), errors.Join(err, f.Sync(), f.Close())
 }
 
-func (c *Core) recipients() ([]age.Recipient, error) {
+func recipients(b config.Backup) ([]age.Recipient, error) {
 	var out []age.Recipient
-	for _, s := range c.Cfg.Backup.Recipients {
+	for _, s := range b.Recipients {
 		r, err := age.ParseX25519Recipient(s)
 		if err != nil {
 			return nil, fmt.Errorf("backup.recipients: %w", err)
@@ -106,11 +107,15 @@ func (c *Core) RunBackup(ctx context.Context) (string, error) {
 }
 
 func (c *Core) backup(ctx context.Context) (string, error) {
-	dir := c.Cfg.Backup.Dir
+	b, err := c.BackupConfig(ctx)
+	if err != nil {
+		return "", err
+	}
+	dir := b.Dir
 	if dir == "" {
 		return "", invalid("backup.dir is not configured")
 	}
-	rec, err := c.recipients()
+	rec, err := recipients(b)
 	if err != nil {
 		return "", err
 	}
@@ -155,12 +160,12 @@ func (c *Core) backup(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if c.Cfg.Backup.IncludeEvidence {
-		if err := c.backupEvidence(ctx, rec); err != nil {
+	if b.IncludeEvidence {
+		if err := c.backupEvidence(ctx, b.Dir, rec); err != nil {
 			return path, err
 		}
 	}
-	return path, c.pruneBackups()
+	return path, pruneBackups(b)
 }
 
 func addFile(tw *tar.Writer, name, path string) error {
@@ -183,8 +188,8 @@ func addFile(tw *tar.Writer, name, path string) error {
 	return err
 }
 
-func (c *Core) backupEvidence(ctx context.Context, rec []age.Recipient) error {
-	dir := filepath.Join(c.Cfg.Backup.Dir, "evidence")
+func (c *Core) backupEvidence(ctx context.Context, target string, rec []age.Recipient) error {
+	dir := filepath.Join(target, "evidence")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
@@ -251,8 +256,8 @@ func archives(dir string) ([]string, error) {
 }
 
 // pruneBackups keeps the newest archive of each recent day and week.
-func (c *Core) pruneBackups() error {
-	names, err := archives(c.Cfg.Backup.Dir)
+func pruneBackups(b config.Backup) error {
+	names, err := archives(b.Dir)
 	if err != nil {
 		return err
 	}
@@ -266,14 +271,14 @@ func (c *Core) pruneBackups() error {
 		y, w := at.ISOWeek()
 		week := fmt.Sprintf("%d-%d", y, w)
 		keep := false
-		if !days[day] && len(days) < c.Cfg.Backup.KeepDaily {
+		if !days[day] && len(days) < b.KeepDaily {
 			days[day], keep = true, true
 		}
-		if !weeks[week] && len(weeks) < c.Cfg.Backup.KeepWeekly {
+		if !weeks[week] && len(weeks) < b.KeepWeekly {
 			weeks[week], keep = true, true
 		}
 		if !keep {
-			if err := os.Remove(filepath.Join(c.Cfg.Backup.Dir, n)); err != nil {
+			if err := os.Remove(filepath.Join(b.Dir, n)); err != nil {
 				return err
 			}
 		}
@@ -283,11 +288,12 @@ func (c *Core) pruneBackups() error {
 
 // ScheduledBackup runs the daily backup once its time has passed.
 func (c *Core) ScheduledBackup(ctx context.Context) error {
-	if c.Cfg.Backup.Dir == "" {
-		return nil
+	b, err := c.BackupConfig(ctx)
+	if err != nil || b.Dir == "" {
+		return err
 	}
 	now := c.Now().In(c.Loc)
-	at := minutesOfDay(c.Cfg.Backup.At)
+	at := minutesOfDay(b.At)
 	due := time.Date(now.Year(), now.Month(), now.Day(), at/60, at%60, 0, 0, c.Loc)
 	if now.Before(due) {
 		due = due.AddDate(0, 0, -1)
@@ -359,7 +365,11 @@ func Unpack(archive, identityFile, dir string) error {
 // Drill proves the newest backup can be decrypted and passes integrity checks.
 // It restores into a scratch directory and changes nothing live.
 func (c *Core) Drill(ctx context.Context, identityFile string) (archive string, assets int, err error) {
-	names, err := archives(c.Cfg.Backup.Dir)
+	b, err := c.BackupConfig(ctx)
+	if err != nil {
+		return "", 0, err
+	}
+	names, err := archives(b.Dir)
 	if err != nil {
 		return "", 0, err
 	}
@@ -372,7 +382,7 @@ func (c *Core) Drill(ctx context.Context, identityFile string) (archive string, 
 		return archive, 0, err
 	}
 	defer os.RemoveAll(work)
-	if err := Unpack(filepath.Join(c.Cfg.Backup.Dir, archive), identityFile, work); err != nil {
+	if err := Unpack(filepath.Join(b.Dir, archive), identityFile, work); err != nil {
 		return archive, 0, err
 	}
 	snap := filepath.Join(work, "hearthmind.db")
@@ -419,6 +429,10 @@ func (c *Core) MergeLedger(path string) error {
 // RestoreEvidence copies back originals that the database expects but the
 // volumes lack, verifying each hash.
 func (c *Core) RestoreEvidence(ctx context.Context, identityFile string) (restored int, err error) {
+	b, err := c.BackupConfig(ctx)
+	if err != nil {
+		return 0, err
+	}
 	keys, err := os.Open(identityFile)
 	if err != nil {
 		return 0, err
@@ -447,7 +461,7 @@ func (c *Core) RestoreEvidence(ctx context.Context, identityFile string) (restor
 		} else if _, err := os.Stat(p); err == nil {
 			continue
 		}
-		f, err := os.Open(filepath.Join(c.Cfg.Backup.Dir, "evidence", x.sha+".age"))
+		f, err := os.Open(filepath.Join(b.Dir, "evidence", x.sha+".age"))
 		if err != nil {
 			failed = append(failed, fmt.Errorf("%s: not in the backup", x.id))
 			continue

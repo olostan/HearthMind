@@ -20,6 +20,8 @@ import { Supplies } from './pages/Supplies';
 import { SystemPage } from './pages/System';
 import { PrivacyPage } from './pages/Privacy';
 import { SetupPage } from './pages/Setup';
+import { CheckPage } from './pages/Check';
+import { ClipsPage } from './pages/Clips';
 import { TransparencyPage } from './pages/Transparency';
 import { NotificationsPage } from './pages/Notifications';
 import { ReceiptsPage } from './pages/Receipts';
@@ -74,6 +76,8 @@ export function App() {
           <Route path="system" element={<SystemPage />} />
           <Route path="privacy" element={<PrivacyPage />} />
           <Route path="setup" element={<SetupPage />} />
+          <Route path="check" element={<CheckPage />} />
+          <Route path="clips" element={<ClipsPage />} />
           <Route path="transparency" element={<TransparencyPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="receipts" element={<ReceiptsPage />} />
