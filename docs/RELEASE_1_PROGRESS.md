@@ -41,6 +41,15 @@ is untested.
 - Out of scope per ADR-0006: distributed workers, LoRA training, plugins, MCP,
   Home Assistant.
 
+## Audio is supplementary (owner direction, 2026-12-24)
+
+Transcripts add context to what the cameras see; they are not a primary source.
+A reasonably fast model with adequate accuracy is enough, and perfect accuracy
+is not a goal. Keep `speech-whisper-small` as the default: it needs no GPU and
+no further change. Camera microphones are expected to do worse than the close
+recordings behind [the benchmarks](../workers/BENCHMARKS.md), which has not been
+measured.
+
 ## Stack decisions
 
 - SQLite (modernc.org/sqlite) is the only database (owner direction).
