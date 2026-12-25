@@ -222,7 +222,7 @@ func (c *Core) System(ctx context.Context, version string) (map[string]any, erro
 	}, nil
 }
 
-const describePrompt = `describe/3. You see ordered frames from one short home camera clip, each preceded by its time.
+const describePrompt = `describe/4. You see ordered frames from one short home camera clip, each preceded by its time.
 People and pets are outlined in yellow boxes labelled P1, P2 and so on. In descriptions and actions, refer to a
 boxed subject only by its label, for example "P1 sits down". The same individual may carry different labels at
 different times. Do not mention the boxes themselves.
@@ -309,6 +309,21 @@ func (c *Core) describeNow() bool {
 	return at >= from || at < to // spans midnight
 }
 
+// labelled repeats, next to the frames, which labels they show: without this a
+// small model tends to fall back to "a person".
+func labelled(numbers map[string]int) string {
+	if len(numbers) == 0 {
+		return ""
+	}
+	tags := make([]string, len(numbers))
+	for i := range tags {
+		tags[i] = fmt.Sprintf("P%d", i+1)
+	}
+	return " The frames show these labelled subjects: " + strings.Join(tags, ", ") + ". Start each sentence about one of them" +
+		" with its label, for example \"" + tags[0] + " walks across the room.\" Never write \"a person\", \"a child\"," +
+		" \"a man\", \"a woman\" or \"someone\" for a subject that has a box."
+}
+
 // DescribeOne runs at most one description job through the model gateway. It
 // does nothing, and consumes no attempt, while the model is unavailable.
 func (c *Core) DescribeOne(ctx context.Context) (bool, error) {
@@ -358,6 +373,7 @@ func (c *Core) DescribeOne(ctx context.Context) (bool, error) {
 		f.Close()
 		call.Images = append(call.Images, models.Image{TimeMS: in.TMS, JPEG: markSubjects(b, in.TMS, subjects, numbers)})
 	}
+	call.User += labelled(numbers)
 	if len(call.Images) == 0 {
 		return true, c.Fail(ctx, "hearthd", job.ID, job.Generation, "bad_input", "no keyframes")
 	}
@@ -397,7 +413,7 @@ func (c *Core) DescribeOne(ctx context.Context) (bool, error) {
 	case err != nil:
 		return true, c.Fail(ctx, "hearthd", job.ID, job.Generation, "transient", "model call failed or reply invalid")
 	}
-	if err := c.Complete(ctx, "hearthd", job.ID, job.Generation, []byte(js(res)), "describe/3", model); err != nil {
+	if err := c.Complete(ctx, "hearthd", job.ID, job.Generation, []byte(js(res)), "describe/4", model); err != nil {
 		if errors.Is(err, ErrInvalid) {
 			return true, c.Fail(ctx, "hearthd", job.ID, job.Generation, "transient", "model reply failed validation")
 		}
