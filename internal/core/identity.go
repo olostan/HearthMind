@@ -123,6 +123,19 @@ func enrolled(ctx context.Context, t q) ([]sample, error) {
 // recheck re-evaluates tracks of clips started in [from, to] that were seen in
 // the last week. Faces go first, so that they can carry the rest.
 func (c *Core) recheck(ctx context.Context, t q, from, to int64) error {
+	return c.recheckSeen(ctx, t, c.now()-7*86_400_000, from, to)
+}
+
+// Rematch reconsiders every sighting, however long ago it was seen, for after
+// the recognition models or the labels changed as a whole.
+func (c *Core) Rematch(ctx context.Context) error {
+	if err := c.tx(ctx, func(t *sql.Tx) error { return c.recheckSeen(ctx, t, 0, 0, math.MaxInt64) }); err != nil {
+		return err
+	}
+	return c.RebuildAll(ctx)
+}
+
+func (c *Core) recheckSeen(ctx context.Context, t q, since, from, to int64) error {
 	var faces, others []string
 	if err := each(ctx, t, func(r *sql.Rows) error {
 		var s string
@@ -137,7 +150,7 @@ func (c *Core) recheck(ctx context.Context, t q, from, to int64) error {
 	}, `SELECT v.track_id,max(v.kind='face') FROM track_embeddings v JOIN tracks k ON k.id=v.track_id
 		JOIN media_assets a ON a.id=k.asset_id
 		WHERE v.created_at>=? AND COALESCE(a.start_at,0) BETWEEN ? AND ? GROUP BY v.track_id`,
-		c.now()-7*86_400_000, from, to); err != nil {
+		since, from, to); err != nil {
 		return err
 	}
 	for _, ids := range [][]string{faces, others} {
@@ -213,9 +226,43 @@ func (c *Core) matchAgainst(ctx context.Context, t q, trackID string, samples []
 			}
 		}
 	}
-	// Face beats appearance; scores of different kinds are not comparable.
+	// Where enough has been labelled, a classifier replaces the comparison of
+	// appearances: its scores are probabilities over the people it knows.
+	classified := false
+	if category == "person" {
+		for _, e := range mine {
+			if e.kind != "body" {
+				continue
+			}
+			m := c.classifierFor(samples, e.rev)
+			if p := m.probabilities(e.vec); p != nil {
+				for key := range best {
+					if best[key].kind == "body" {
+						delete(best, key)
+					}
+				}
+				for i, id := range m.classes {
+					if !rejected[id] {
+						best[id+"/body"] = cand{id, "body", p[i]}
+					}
+				}
+				classified = true
+			}
+		}
+	}
+	// A clear face decides. Otherwise the classifier does, because a weak face
+	// says less than clothing and shape. Scores of different kinds are not
+	// comparable.
 	var list []cand
-	for _, kind := range []string{"face", "pet", "body"} {
+	order := []string{"face", "pet", "body"}
+	clearFace := false
+	for _, v := range best {
+		clearFace = clearFace || v.kind == "face" && v.score >= c.Cfg.Identity.LikelyFace
+	}
+	if classified && !clearFace {
+		order = []string{"body"}
+	}
+	for _, kind := range order {
 		for _, v := range best {
 			if v.kind == kind {
 				list = append(list, v)
@@ -232,6 +279,8 @@ func (c *Core) matchAgainst(ctx context.Context, t q, trackID string, samples []
 		possible := th.PossibleBody
 		if list[0].kind == "face" {
 			possible = th.PossibleFace
+		} else if classified {
+			possible = possibleProbability
 		}
 		margin := 1.0
 		if len(list) > 1 {
@@ -242,7 +291,10 @@ func (c *Core) matchAgainst(ctx context.Context, t q, trackID string, samples []
 				break
 			}
 			certainty := "possible"
-			if i == 0 && named(th, v.kind, v.score, margin, len(list)) {
+			// Similarity alone never names anybody by their appearance, and two
+			// cats of one breed look too alike for any of this.
+			sure := v.kind == "face" || v.kind == "body" && classified
+			if i == 0 && sure && named(th, v.kind, v.score, margin, len(list)) {
 				taken, err := c.takenBeside(ctx, t, trackID, v.entity)
 				if err != nil {
 					return err
@@ -265,8 +317,11 @@ func (c *Core) matchAgainst(ctx context.Context, t q, trackID string, samples []
 	}, "SELECT entity_id,certainty,method,score FROM identity_hypotheses WHERE track_id=? AND status='current' ORDER BY score DESC", trackID); err != nil {
 		return err
 	}
-	// Unchanged suggestions are not rewritten, so re-checking does not grow history.
-	if slices.Equal(current, next) {
+	// Unchanged suggestions are not rewritten, so re-checking does not grow
+	// history. A retrained classifier moves every score a little.
+	if slices.EqualFunc(current, next, func(a, b hypothesis) bool {
+		return a.entity == b.entity && a.certainty == b.certainty && a.method == b.method && math.Abs(a.score-b.score) < 0.05
+	}) {
 		return nil
 	}
 	if err := exec(ctx, t, "UPDATE identity_hypotheses SET status='superseded' WHERE track_id=? AND status='current'", trackID); err != nil {
@@ -665,4 +720,13 @@ func (c *Core) forget(ctx context.Context, actor, entityID string) error {
 		}
 		return c.audit(ctx, t, actor, "entity.forget", map[string]any{"entity": entityID})
 	})
+}
+
+// classifierFor returns the classifier for the current samples of one model
+// revision, training it again only when they changed.
+func (c *Core) classifierFor(samples []sample, rev string) *classifier {
+	c.trainMu.Lock()
+	defer c.trainMu.Unlock()
+	c.trained = trainClassifier(samples, rev, c.trained)
+	return c.trained
 }

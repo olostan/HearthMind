@@ -23,7 +23,7 @@ def test_real_detector_runs_and_finds_nothing_in_a_blank_scene(video, tmp_path):
 
 
 def test_real_identify_returns_unit_vectors(video, tmp_path):
-    need("appearance-dinov2-s", "face-yunet", "face-sface")
+    need("appearance-clip-l", "face-yunet", "face-sface")
     params = {"tracks": [{"track_id": "p", "category": "person",
                           "boxes": [{"t_ms": 0, "x": 0, "y": 0, "w": 1, "h": 1, "score": 0.9}]}]}
     result = identify.run(video, params, tmp_path)

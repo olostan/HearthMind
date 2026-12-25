@@ -171,6 +171,8 @@ func run(ctx context.Context, cfgPath string, args []string) error {
 			return err
 		}
 		return os.WriteFile(args[1], append(b, '\n'), 0o600)
+	case args[0] == "rematch":
+		return c.Rematch(ctx)
 	case args[0] == "doctor":
 		return doctor(ctx, c)
 	case cmd == "user set" && len(args) == 4:

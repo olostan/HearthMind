@@ -23,13 +23,13 @@ def normalize(v: np.ndarray) -> np.ndarray:
 
 class Appearance:
     def __init__(self):
-        base = models.path_of("appearance-dinov2-s")
+        base = models.path_of("appearance-clip-l")
         pre = json.loads((base / "preprocessor_config.json").read_text())
         self.mean = np.array(pre["image_mean"], np.float32)
         self.std = np.array(pre["image_std"], np.float32)
-        self.session = onnx_session(base / "onnx" / "model.onnx")
+        self.session = onnx_session(base / "onnx" / "vision_model.onnx")
         self.input = self.session.get_inputs()[0].name
-        self.model, self.rev = "appearance-dinov2-s", models.rev_of("appearance-dinov2-s")
+        self.model, self.rev = "appearance-clip-l", models.rev_of("appearance-clip-l")
 
     def __call__(self, crop: np.ndarray) -> np.ndarray:
         # Letterbox rather than centre crop: heads and feet carry identity.
@@ -37,10 +37,11 @@ class Appearance:
         side = max(h, w)
         square = np.full((side, side, 3), 114, np.uint8)
         square[(side - h) // 2:(side - h) // 2 + h, (side - w) // 2:(side - w) // 2 + w] = crop
-        rgb = cv2.cvtColor(cv2.resize(square, (224, 224)), cv2.COLOR_BGR2RGB)
+        rgb = cv2.cvtColor(cv2.resize(square, (224, 224), interpolation=cv2.INTER_CUBIC),
+                           cv2.COLOR_BGR2RGB)
         x = ((rgb.astype(np.float32) / 255) - self.mean) / self.std
-        hidden = self.session.run(None, {self.input: x.transpose(2, 0, 1)[None]})[0]
-        return normalize(hidden[0, 0])
+        embedding = self.session.run(None, {self.input: x.transpose(2, 0, 1)[None]})[0]
+        return normalize(embedding[0])
 
 
 class Faces:

@@ -58,6 +58,9 @@ type Core struct {
 	exportMu  sync.Mutex
 	lastSweep time.Time // only the housekeeping loop and startup use it
 	storyHeld sync.Map  // day -> time.Time of a failed automatic story
+
+	trainMu sync.Mutex
+	trained *classifier // of the appearance samples; rebuilt when they change
 }
 
 // New wires the core from configuration. The database must be migrated.

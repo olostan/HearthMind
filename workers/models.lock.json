@@ -65,25 +65,20 @@
    },
    "size": 38696353
   },
-  "appearance-dinov2-s": {
-   "repo": "onnx-community/dinov2-small",
-   "revision": "8b1f705a3a7f6f062f6bdd21986c1583d3ef105d",
-   "license": "Apache-2.0 (upstream facebook/dinov2-small)",
+  "appearance-clip-l": {
+   "repo": "Xenova/clip-vit-large-patch14",
+   "revision": "c307790166907339eed5a9a53a249af534102536",
+   "license": "MIT (upstream openai/clip-vit-large-patch14)",
    "files": {
-    "config.json": {
-     "sha256": "50965b6c1dc4a9e38af8b5e8736cf059e56aa60d9047c2aef05f7e134371d02a",
-     "size": 899
-    },
     "preprocessor_config.json": {
-     "sha256": "14e780d86fa1861f8751f868d7f45425b5feb55c38ca26f152ca5097ab30f828",
-     "size": 436
+     "sha256": "6f638fb9401a6d6296feff533ee7efe657b787c49f954f82f5906b36ef2a1b1f",
+     "size": 520
     },
-    "onnx/model.onnx": {
-     "sha256": "f22797eabf810a75e41de68d378541ebea372122b25c4ce3ef25ff618250c20a",
-     "size": 88532934
+    "onnx/vision_model.onnx": {
+     "sha256": "ff49f8aa57c7abfd26e382eb083e4dbf988505223a9bd3767dbfd4e729206709",
+     "size": 1216438437
     }
-   },
-   "size": 88534269
+   }
   },
   "speech-whisper-small": {
    "repo": "Systran/faster-whisper-small",

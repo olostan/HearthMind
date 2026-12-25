@@ -92,8 +92,8 @@ def identify_stage(data: Path):
     face_same = [float(found[a][0] @ found[b][0]) for a, b in pairs if person(a) == person(b)]
     face_other = [float(found[a][0] @ found[b][0]) for a, b in pairs if person(a) != person(b)]
     r = lambda xs: [round(x, 3) for x in xs]  # noqa: E731
-    return {"load_s": {"dinov2": round(a_load, 2), "faces": round(f_load, 2)},
-            "dinov2_ms_per_crop": round(run_s / 4 * 1000),
+    return {"load_s": {"appearance": round(a_load, 2), "faces": round(f_load, 2)},
+            "appearance_ms_per_crop": round(run_s / 4 * 1000),
             "face_ms_per_image": round(float(np.mean(face_s[1:])) * 1000),
             "dog_cosine_same_augmented": r(same), "dog_cosine_different": r(other),
             "faces_found": f"{len(found)}/{len(face_images)}",

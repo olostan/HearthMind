@@ -10,7 +10,7 @@ are as the upstream repositories declare them. Training-data terms were not revi
 | detector-rfdetr-nano | https://huggingface.co/onnx-community/rfdetr_nano-ONNX | Apache-2.0 |
 | face-yunet | https://huggingface.co/opencv/face_detection_yunet | MIT |
 | face-sface | https://huggingface.co/opencv/face_recognition_sface | Apache-2.0 |
-| appearance-dinov2-s | https://huggingface.co/onnx-community/dinov2-small | Apache-2.0 (upstream facebook/dinov2-small) |
+| appearance-clip-l | https://huggingface.co/Xenova/clip-vit-large-patch14 | MIT (upstream openai/clip-vit-large-patch14) |
 | speech-whisper-small | https://huggingface.co/Systran/faster-whisper-small | MIT |
 | speech-whisper-turbo | https://huggingface.co/mobiuslabsgmbh/faster-whisper-large-v3-turbo | MIT |
 | embed-bge-m3 | https://huggingface.co/BAAI/bge-m3 | MIT |

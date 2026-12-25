@@ -233,3 +233,9 @@ The review page shows one card per visit: sightings from one camera, at most ten
 minutes apart, with the same suggestion or look, or carrying on from the same
 spot in a clip. Two subjects on screen apart at once are never one visit. A visit
 is a proposal and is not stored; tap a picture to leave it out before naming.
+
+## After changing the appearance model
+
+Update `processors.identify.model_rev`, restart, and identify existing clips
+again from the Operations page. When those jobs have finished, run
+`hearthd rematch` once, so that early results are compared against all labels.

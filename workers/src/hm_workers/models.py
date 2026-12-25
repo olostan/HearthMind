@@ -23,7 +23,7 @@ PROCESSOR_VERSIONS = {"probe": "1", "perceive": "3", "identify": "1", "transcrib
 PROCESSOR_MODELS = {
     "probe": (),
     "perceive": ("detector",),
-    "identify": ("face-yunet", "face-sface", "appearance-dinov2-s"),
+    "identify": ("face-yunet", "face-sface", "appearance-clip-l"),
     "transcribe": ("speech", "diar-segmentation", "diar-embedding", "audio-ced-tiny"),
 }
 # The OCR endpoint of hm-embed-server; not a job processor.
