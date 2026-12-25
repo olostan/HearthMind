@@ -110,7 +110,8 @@ returns embeddings only and never sees the gallery. Matching happens in the core
                 "vector":[0.1],"quality":0.8}],
  "artifacts":[]}
 ```
-`describe@5` runs inside `hearthd`, with a second verification pass over claimed actions, through the model gateway; no worker claims it. People and pets are outlined and numbered on the frames. Stored text refers to their tracks (`{{t:ID}}`), never to names; names are filled in when the text is read, and search indexes keep none.
+`describe@6` (told the names of confidently recognised boxes, stored as track
+references; claimed only after `identify`) runs inside `hearthd`, with a second verification pass over claimed actions, through the model gateway; no worker claims it. People and pets are outlined and numbered on the frames. Stored text refers to their tracks (`{{t:ID}}`), never to names; names are filled in when the text is read, and search indexes keep none.
 
 ## 4. Embedding service
 

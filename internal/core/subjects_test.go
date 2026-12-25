@@ -34,6 +34,13 @@ func TestSubjectsAreNumberedOnFramesAndBoundToTracks(t *testing.T) {
 	if apartAtOnce(s[0], s[0]) || apartAtOnce(s[0], s[1]) {
 		t.Fatal("one box, or no box, is not two places")
 	}
+	names := map[int]string{1: "Ann", 2: "Bo"}
+	if got := introduce(names); got != " Known subjects: P1 is Ann; P2 is Bo. Write these names instead of their labels." {
+		t.Fatal(got)
+	}
+	if got := unname("Ann, Ann and Annabel meet Bo's cat.", names); got != "P1, P1 and Annabel meet P2's cat." {
+		t.Fatal(got)
+	}
 	got := bindSubjects("[P1] waves at P7. P1 sits.", numbers)
 	if got != "{{t:aa}} waves at {{t:0}}. {{t:aa}} sits." {
 		t.Fatal(got)

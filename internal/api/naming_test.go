@@ -157,13 +157,19 @@ func TestDescriptionsNameSubjectsWithWhatIsKnownWhenRead(t *testing.T) {
 	w.process("person")
 	track := w.asset(id).Tracks[0].ID
 	p := w.c.Cfg.Processors["describe"]
+	early, err := w.c.Claim(w.ctx, "hearthd", []core.Capability{{Name: "describe", Version: p.Version, ModelRev: p.ModelRev}})
+	w.ok(err)
+	if early != nil {
+		t.Fatal("described before recognition had run")
+	}
+	w.ok(exec1(w, "UPDATE jobs SET state='SUCCEEDED' WHERE processor='identify'"))
 	j, err := w.c.Claim(w.ctx, "hearthd", []core.Capability{{Name: "describe", Version: p.Version, ModelRev: p.ModelRev}})
 	w.ok(err)
 	if j == nil {
 		t.Fatal("no describe job")
 	}
 	token := "{{t:" + track + "}}"
-	w.ok(w.c.Complete(w.ctx, "hearthd", j.ID, j.Generation, []byte(`{"description_en":"`+token+` sits down.","description_uk":"`+token+` sits.","actions":[]}`), "describe/5", "m"))
+	w.ok(w.c.Complete(w.ctx, "hearthd", j.ID, j.Generation, []byte(`{"description_en":"`+token+` sits down.","description_uk":"`+token+` sits.","actions":[]}`), "describe/6", "m"))
 	read := func() (string, string) {
 		a := w.asset(id)
 		return a.Descriptions[0].Text, *a.Description
@@ -207,9 +213,15 @@ func TestDayStoryIsWrittenOnRequestAndForgetsWhatItMust(t *testing.T) {
 	w.process("person")
 	track := w.asset(id).Tracks[0].ID
 	p := w.c.Cfg.Processors["describe"]
+	early, err := w.c.Claim(w.ctx, "hearthd", []core.Capability{{Name: "describe", Version: p.Version, ModelRev: p.ModelRev}})
+	w.ok(err)
+	if early != nil {
+		t.Fatal("described before recognition had run")
+	}
+	w.ok(exec1(w, "UPDATE jobs SET state='SUCCEEDED' WHERE processor='identify'"))
 	j, err := w.c.Claim(w.ctx, "hearthd", []core.Capability{{Name: "describe", Version: p.Version, ModelRev: p.ModelRev}})
 	w.ok(err)
-	w.ok(w.c.Complete(w.ctx, "hearthd", j.ID, j.Generation, []byte(`{"description_en":"{{t:`+track+`}} sits down.","description_uk":"x","actions":[]}`), "describe/5", "m"))
+	w.ok(w.c.Complete(w.ctx, "hearthd", j.ID, j.Generation, []byte(`{"description_en":"{{t:`+track+`}} sits down.","description_uk":"x","actions":[]}`), "describe/6", "m"))
 	var anna core.Entity
 	w.call("POST", "/api/v1/entities", map[string]any{"kind": "person", "name": "Anna"}, 200, &anna)
 	w.call("POST", "/api/v1/corrections/batch", map[string]any{"track_ids": []string{track}, "entity_id": anna.ID}, 200, nil)

@@ -224,7 +224,7 @@ func (c *Core) System(ctx context.Context, version string) (map[string]any, erro
 
 const describePrompt = `describe/6. You see ordered frames from one short home camera clip, each preceded by its time.
 People and pets are outlined in yellow boxes labelled P1, P2 and so on. In descriptions and actions, refer to a
-boxed subject only by its label, for example "P1 sits down". The same individual may carry different labels at
+boxed subject by its label, or by its name when the message gives one, for example "P1 sits down". The same individual may carry different labels at
 different times. Do not mention the boxes themselves.
 Report only what is visible. Do not name or recognise people. Do not guess intentions.
 description_en and description_uk: one or two factual sentences (English, Ukrainian) saying the same thing.
@@ -375,7 +375,11 @@ func (c *Core) DescribeOne(ctx context.Context) (bool, error) {
 		call.Images = append(call.Images, models.Image{TimeMS: in.TMS, JPEG: markSubjects(b, in.TMS, subjects, numbers)})
 		frames = append(frames, fmt.Sprintf("frame %d: %s", len(call.Images), where(in.TMS, subjects, numbers)))
 	}
-	call.User += labelled(numbers, frames)
+	names, err := c.knownNames(ctx, numbers)
+	if err != nil {
+		return release("identities unavailable")
+	}
+	call.User += labelled(numbers, frames) + introduce(names)
 	if len(call.Images) == 0 {
 		return true, c.Fail(ctx, "hearthd", job.ID, job.Generation, "bad_input", "no keyframes")
 	}
@@ -403,9 +407,10 @@ func (c *Core) DescribeOne(ctx context.Context) (bool, error) {
 		err = c.verifyActions(hctx, call, &res)
 	}
 	stop()
-	res.DescriptionEN, res.DescriptionUK = bindSubjects(res.DescriptionEN, numbers), bindSubjects(res.DescriptionUK, numbers)
+	bind := func(text string) string { return bindSubjects(unname(text, names), numbers) }
+	res.DescriptionEN, res.DescriptionUK = bind(res.DescriptionEN), bind(res.DescriptionUK)
 	for i := range res.Actions {
-		res.Actions[i].Action = bindSubjects(res.Actions[i].Action, numbers)
+		res.Actions[i].Action = bind(res.Actions[i].Action)
 	}
 	switch {
 	case errors.Is(err, compute.ErrBusy):
@@ -415,7 +420,7 @@ func (c *Core) DescribeOne(ctx context.Context) (bool, error) {
 	case err != nil:
 		return true, c.Fail(ctx, "hearthd", job.ID, job.Generation, "transient", "model call failed or reply invalid")
 	}
-	if err := c.Complete(ctx, "hearthd", job.ID, job.Generation, []byte(js(res)), "describe/5", model); err != nil {
+	if err := c.Complete(ctx, "hearthd", job.ID, job.Generation, []byte(js(res)), "describe/6", model); err != nil {
 		if errors.Is(err, ErrInvalid) {
 			return true, c.Fail(ctx, "hearthd", job.ID, job.Generation, "transient", "model reply failed validation")
 		}
