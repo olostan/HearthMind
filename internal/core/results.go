@@ -69,7 +69,9 @@ type PerceiveResult struct {
 		TMS    int64  `json:"t_ms"`
 		Reason string `json:"reason"`
 	} `json:"keyframes"`
-	Artifacts []Artifact `json:"artifacts"`
+	Artifacts    []Artifact    `json:"artifacts"`
+	Segments     []Segment     `json:"segments"`
+	Interactions []Interaction `json:"interactions"`
 }
 
 type TranscribeResult struct {
@@ -79,7 +81,9 @@ type TranscribeResult struct {
 		EndMS      int64    `json:"end_ms"`
 		Text       string   `json:"text"`
 		Confidence *float64 `json:"confidence"`
+		Speaker    *string  `json:"speaker"`
 	} `json:"segments"`
+	Sounds []Sound `json:"sounds"`
 }
 
 type IdentifyResult struct {
@@ -332,6 +336,9 @@ func parseResult(processor string, raw []byte, cam Camera) (any, []Artifact, err
 				}
 			}
 		}
+		if err := checkPerception(r, keys); err != nil {
+			return nil, nil, err
+		}
 		return r, r.Artifacts, checkArts(r.Artifacts, "keyframe")
 	case "transcribe":
 		r := &TranscribeResult{}
@@ -339,8 +346,16 @@ func parseResult(processor string, raw []byte, cam Camera) (any, []Artifact, err
 			return nil, nil, err
 		}
 		for _, s := range r.Segments {
-			if s.StartMS < 0 || s.EndMS < s.StartMS || len(s.Text) > 4000 {
+			if !validSpan(s.StartMS, s.EndMS) || len(s.Text) > 4000 || (s.Speaker != nil && len(*s.Speaker) > 8) {
 				return nil, nil, invalid("invalid segment")
+			}
+		}
+		if len(r.Sounds) > 500 {
+			return nil, nil, invalid("too many sounds")
+		}
+		for _, s := range r.Sounds {
+			if _, ok := soundWords[s.Label]; !ok || !validSpan(s.StartMS, s.EndMS) || !unit(s.Confidence) {
+				return nil, nil, invalid("invalid sound")
 			}
 		}
 		return r, nil, nil
@@ -445,8 +460,10 @@ func (c *Core) applyPerceive(ctx context.Context, t *sql.Tx, l leased, cam Camer
 		return err
 	}
 	words := map[string]bool{}
+	ids := map[string]string{}
 	for _, tr := range r.Tracks {
 		id := NewID()
+		ids[tr.Key] = id
 		var override any
 		var carried *correctedTrack
 		for i := range old {
@@ -482,6 +499,9 @@ func (c *Core) applyPerceive(ctx context.Context, t *sql.Tx, l leased, cam Camer
 			words[o] = true
 		}
 	}
+	if err := c.applyAttention(ctx, t, l, runID, r, ids); err != nil {
+		return err
+	}
 	if err := c.indexLabels(ctx, t, l.assetID, runID, words); err != nil {
 		return err
 	}
@@ -497,7 +517,7 @@ func (c *Core) applyPerceive(ctx context.Context, t *sql.Tx, l leased, cam Camer
 }
 
 func (c *Core) indexLabels(ctx context.Context, t q, assetID, runID string, categories map[string]bool) error {
-	if err := exec(ctx, t, "DELETE FROM search_documents WHERE asset_id=? AND source='label'", assetID); err != nil {
+	if err := exec(ctx, t, "DELETE FROM search_documents WHERE asset_id=? AND source='label' AND run_id IN (SELECT id FROM processor_runs WHERE processor='perceive')", assetID); err != nil {
 		return err
 	}
 	var text []string
@@ -517,7 +537,7 @@ func (c *Core) indexText(ctx context.Context, t q, assetID, runID, source, lang,
 }
 
 func (c *Core) applyTranscribe(ctx context.Context, t q, l leased, runID string, r *TranscribeResult) error {
-	if err := exec(ctx, t, "DELETE FROM search_documents WHERE asset_id=? AND source='transcript'", l.assetID); err != nil {
+	if err := exec(ctx, t, "DELETE FROM search_documents WHERE asset_id=? AND (source='transcript' OR (source='label' AND run_id IN (SELECT id FROM processor_runs WHERE processor='transcribe')))", l.assetID); err != nil {
 		return err
 	}
 	lang := ""
@@ -526,11 +546,14 @@ func (c *Core) applyTranscribe(ctx context.Context, t q, l leased, runID string,
 	}
 	var all []string
 	for _, s := range r.Segments {
-		if err := exec(ctx, t, "INSERT INTO transcripts(id,run_id,asset_id,language,start_ms,end_ms,text,confidence) VALUES(?,?,?,?,?,?,?,?)",
-			NewID(), runID, l.assetID, r.Language, s.StartMS, s.EndMS, s.Text, s.Confidence); err != nil {
+		if err := exec(ctx, t, "INSERT INTO transcripts(id,run_id,asset_id,language,start_ms,end_ms,text,confidence,speaker) VALUES(?,?,?,?,?,?,?,?,?)",
+			NewID(), runID, l.assetID, r.Language, s.StartMS, s.EndMS, s.Text, s.Confidence, s.Speaker); err != nil {
 			return err
 		}
 		all = append(all, s.Text)
+	}
+	if err := c.applySounds(ctx, t, l, runID, r.Sounds); err != nil {
+		return err
 	}
 	if len(all) == 0 {
 		return nil

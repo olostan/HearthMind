@@ -80,7 +80,7 @@ if [ ! -e "$etc/hearthmind.yaml" ]; then
     {
       echo "processors:"
       HM_MODEL_LOCK="$lock" "$lib/venv-workers/bin/hm-models" revs |
-        awk -F'\t' '$1 != "embed" { printf "  %s: {version: \"1\", model_rev: \"%s\"}\n", $1, $2 }'
+        awk -F'\t' '$1 != "embed" && $1 != "ocr" { printf "  %s: {version: \"%s\", model_rev: \"%s\"}\n", $1, $3, $2 }'
       HM_MODEL_LOCK="$lock" "$lib/venv-workers/bin/hm-models" revs |
         awk -F'\t' '$1 == "embed" { printf "embedding: {url: \"http://127.0.0.1:18091\", model: \"%s\"}\n", $2 }'
     } >>"$etc/hearthmind.yaml"

@@ -151,7 +151,7 @@ func (w *world) claim(processor string) *core.Job {
 	var out struct {
 		Job *core.Job `json:"job"`
 	}
-	req := map[string]any{"processors": []map[string]string{{"name": processor, "version": "1", "model_rev": ""}}}
+	req := map[string]any{"processors": []map[string]string{{"name": processor, "version": w.c.Cfg.Processors[processor].Version, "model_rev": ""}}}
 	b, _ := json.Marshal(req)
 	r, err := http.NewRequest("POST", w.srv.URL+"/internal/v1/jobs/claim", bytes.NewReader(b))
 	w.ok(err)
@@ -558,4 +558,46 @@ func TestMaskRequiresMaskedProxyAndProtectsOriginal(t *testing.T) {
 	res := map[string]any{"duration_ms": 10000, "width": 640, "height": 360, "video_codec": "h264", "audio_codec": nil, "fps": 15,
 		"has_audio": false, "browser_playable": true, "artifacts": []any{map[string]any{"name": "thumbnail.jpg", "kind": "thumbnail", "t_ms": 0}}}
 	w.complete(j, res, 422)
+}
+
+func TestAttentionSoundsAndSpeakers(t *testing.T) {
+	w := newWorld(t)
+	w.camera("front", "capture", "analysis", "audio")
+	id := w.importClip("front", w.now.Add(-time.Hour))
+	j := w.claim("probe")
+	w.upload(j, "thumbnail.jpg")
+	w.complete(j, map[string]any{"duration_ms": 10000, "width": 640, "height": 360, "video_codec": "h264", "audio_codec": "aac",
+		"fps": 15, "has_audio": true, "browser_playable": true,
+		"artifacts": []any{map[string]any{"name": "thumbnail.jpg", "kind": "thumbnail", "t_ms": 0}}}, 200)
+
+	j = w.claim("perceive")
+	res := perceived("person", "package")
+	res["segments"] = []any{map[string]any{"start_ms": 0, "end_ms": 2000, "reason": "interaction", "score": 0.8}}
+	res["interactions"] = []any{map[string]any{"kind": "carrying", "subject": "t0", "object": "missing", "start_ms": 0, "end_ms": 2000, "confidence": 0.5}}
+	w.complete(j, res, 422)
+	res["interactions"] = []any{map[string]any{"kind": "carrying", "subject": "t0", "object": "t1", "start_ms": 0, "end_ms": 2000, "confidence": 0.5}}
+	w.complete(j, res, 200)
+
+	j = w.claim("transcribe")
+	sounds := func(label string) map[string]any {
+		return map[string]any{"language": "en", "segments": []any{map[string]any{"start_ms": 0, "end_ms": 900, "text": "hello", "confidence": 0.7, "speaker": "S1"}},
+			"sounds": []any{map[string]any{"start_ms": 1000, "end_ms": 2000, "label": label, "confidence": 0.9}}}
+	}
+	w.complete(j, sounds("gunshot"), 422)
+	w.complete(j, sounds("doorbell"), 200)
+
+	var out struct {
+		Interactions []struct{ Kind string }
+		Sounds       []struct{ Label string }
+		Transcripts  []struct{ Speaker string }
+	}
+	w.call("GET", "/api/v1/assets/"+id, nil, 200, &out)
+	if len(out.Interactions) != 1 || len(out.Sounds) != 1 || out.Sounds[0].Label != "doorbell" || out.Transcripts[0].Speaker != "S1" {
+		t.Fatalf("%+v", out)
+	}
+	var found struct{ Items []any }
+	w.call("GET", "/api/v1/search?q=doorbell", nil, 200, &found)
+	if len(found.Items) != 1 {
+		t.Fatal("sound not searchable", found)
+	}
 }

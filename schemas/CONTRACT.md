@@ -110,7 +110,7 @@ returns embeddings only and never sees the gallery. Matching happens in the core
                 "vector":[0.1],"quality":0.8}],
  "artifacts":[]}
 ```
-`describe@1` runs inside `hearthd` through the model gateway; no worker claims it.
+`describe@2` runs inside `hearthd`, with a second verification pass over claimed actions, through the model gateway; no worker claims it.
 
 ## 4. Embedding service
 

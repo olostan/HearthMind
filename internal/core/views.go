@@ -277,6 +277,7 @@ type Transcript struct {
 	EndMS    int64   `json:"end_ms"`
 	Text     string  `json:"text"`
 	Language *string `json:"language"`
+	Speaker  *string `json:"speaker"`
 }
 
 type Description struct {
@@ -285,6 +286,8 @@ type Description struct {
 	Text     string `json:"text"`
 	Origin   string `json:"origin"`
 	Model    string `json:"model"`
+	// Actions are model candidates for the clip, never observations.
+	Actions []Action `json:"actions"`
 }
 
 type Run struct {
@@ -297,15 +300,17 @@ type Run struct {
 
 type AssetDetail struct {
 	Clip
-	Tracks       []Track       `json:"tracks"`
-	Transcripts  []Transcript  `json:"transcripts"`
-	Descriptions []Description `json:"descriptions"`
-	Provenance   []Run         `json:"provenance"`
+	Tracks       []Track         `json:"tracks"`
+	Transcripts  []Transcript    `json:"transcripts"`
+	Descriptions []Description   `json:"descriptions"`
+	Provenance   []Run           `json:"provenance"`
+	Interactions []TrackRelation `json:"interactions"`
+	Sounds       []Sound         `json:"sounds"`
 }
 
 // Asset returns everything currently permitted about one clip.
 func (c *Core) Asset(ctx context.Context, id, lang string) (AssetDetail, error) {
-	out := AssetDetail{Tracks: []Track{}, Transcripts: []Transcript{}, Descriptions: []Description{}, Provenance: []Run{}}
+	out := AssetDetail{Interactions: []TrackRelation{}, Sounds: []Sound{}, Tracks: []Track{}, Transcripts: []Transcript{}, Descriptions: []Description{}, Provenance: []Run{}}
 	clips, err := c.clips(ctx, lang, "WHERE a.id=? AND a.state<>'erased'", id)
 	if err != nil {
 		return out, err
@@ -331,6 +336,9 @@ func (c *Core) Asset(ctx context.Context, id, lang string) (AssetDetail, error) 
 			JOIN processor_runs r ON r.id=t.run_id AND r.status='current' WHERE t.asset_id=? ORDER BY t.start_ms,t.id`, id); err != nil {
 			return out, err
 		}
+		if out.Interactions, err = c.interactions(ctx, x, id); err != nil {
+			return out, err
+		}
 		if cam.Policy.Identity {
 			for i := range out.Tracks {
 				if out.Tracks[i].Identities, err = c.identities(ctx, x, out.Tracks[i].ID); err != nil {
@@ -342,21 +350,30 @@ func (c *Core) Asset(ctx context.Context, id, lang string) (AssetDetail, error) 
 	if cam.Policy.Analysis && cam.Policy.Audio {
 		if err := each(ctx, x, func(r *sql.Rows) error {
 			var t Transcript
-			err := r.Scan(&t.StartMS, &t.EndMS, &t.Text, &t.Language)
+			err := r.Scan(&t.StartMS, &t.EndMS, &t.Text, &t.Language, &t.Speaker)
 			out.Transcripts = append(out.Transcripts, t)
 			return err
-		}, `SELECT t.start_ms,t.end_ms,t.text,t.language FROM transcripts t JOIN processor_runs r ON r.id=t.run_id AND r.status='current'
+		}, `SELECT t.start_ms,t.end_ms,t.text,t.language,t.speaker FROM transcripts t JOIN processor_runs r ON r.id=t.run_id AND r.status='current'
 			WHERE t.asset_id=? ORDER BY t.start_ms`, id); err != nil {
+			return out, err
+		}
+	}
+	if cam.Policy.Analysis && cam.Policy.Audio {
+		if out.Sounds, err = c.sounds(ctx, x, id); err != nil {
 			return out, err
 		}
 	}
 	if cam.Policy.Analysis && cam.Policy.Describe {
 		if err := each(ctx, x, func(r *sql.Rows) error {
 			d := Description{Origin: "inferred"}
-			err := r.Scan(&d.ID, &d.Language, &d.Text, &d.Model)
+			var actions string
+			if err := r.Scan(&d.ID, &d.Language, &d.Text, &d.Model, &actions); err != nil {
+				return err
+			}
+			err := unjs(actions, &d.Actions)
 			out.Descriptions = append(out.Descriptions, d)
 			return err
-		}, `SELECT d.id,d.language,d.text,d.model FROM clip_descriptions d JOIN processor_runs r ON r.id=d.run_id AND r.status='current'
+		}, `SELECT d.id,d.language,d.text,d.model,d.actions FROM clip_descriptions d JOIN processor_runs r ON r.id=d.run_id AND r.status='current'
 			WHERE d.asset_id=? ORDER BY d.language`, id); err != nil {
 			return out, err
 		}

@@ -82,7 +82,7 @@ func TestSQLiteLoad(t *testing.T) {
 		loop(20*time.Millisecond, func(int) {
 			var j *core.Job
 			s.measure(t, "claim", func() (err error) {
-				j, err = w.c.Claim(w.ctx, worker, []core.Capability{{Name: "perceive", Version: "1"}})
+				j, err = w.c.Claim(w.ctx, worker, []core.Capability{{Name: "perceive", Version: "2"}})
 				return
 			})
 			if j == nil {
