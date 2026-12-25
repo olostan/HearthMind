@@ -14,6 +14,7 @@ cameras = []                             # Ring camera ids; EMPTY downloads NOTH
 # request_interval_s = 2.0
 # min_free_bytes = 21474836480
 # max_downloads_per_cycle = 500
+# download_days = 3
 ```
 
 ```sh
@@ -26,7 +27,11 @@ uv run hm-ring --config ring.toml disable | enable
 uv run hm-import --spool /var/lib/hearthmind/spool --camera <slug> [--start ISO+offset | --use-mtime] PATH...
 ```
 
-First run walks all provider-visible history; later runs rescan an overlap window.
+Only recordings from the last `download_days` (default 3, set on the Setup page;
+0 means all) are listed and fetched, newest first, with cameras taking turns.
+`max_downloads_per_cycle` caps one batch. Widening the window walks further back.
+Later runs rescan an overlap window.
 Unresolved downloads stay in the ledger until they succeed. A scan report states
-what Ring enumerated, never that nothing happened. Downloads are held in memory
-once (ring-doorbell returns bytes).
+what Ring enumerated, never that nothing happened. Clips are fetched through the
+signed playback link, without Ring credentials, and held in memory once. The
+library's recording endpoint returns 404 for many camera models.

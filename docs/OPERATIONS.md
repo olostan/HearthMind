@@ -49,7 +49,8 @@ people; System check shows what is wrong and how to fix it. A backup chosen
 there applies only when the configuration file has no `backup.dir`.
 
 **Ring from the web app:** an administrator signs in to Ring, chooses cameras and
-starts downloads on the Setup page. Downloading repeats on its own only after
+starts downloads on the Setup page, where the number of days to fetch is also
+chosen. Downloading repeats on its own only after
 "Keep downloading" is switched on.
 
 **Weaker isolation:** all services run as you, without the unit sandboxing, so
