@@ -69,12 +69,15 @@ function Actions({ clip }: { clip: ClipDetail }) {
 }
 
 function Detail({ clip, startMs }: { clip: ClipDetail; startMs: number }) {
-  const { t, dateTime } = useI18n();
+  const { t, lang, dateTime } = useI18n();
   const category = useCategory();
   const [seek, setSeek] = useState<Seek>({ ms: startMs, n: 0 });
   const [shown, setShown] = useState<string | null>(null);
   const play = (ms: number) => setSeek((s) => ({ ms, n: s.n + 1 }));
   const at = (ms: number) => <button type="button" className="link" onClick={() => play(ms)} aria-label={t('clip.seek', { time: offset(ms) })}>▶ {offset(ms)}</button>;
+  // One language at a time: the one the page is in, else English.
+  const mine = clip.descriptions.filter((d) => d.language === lang);
+  const described = mine.length ? mine : clip.descriptions.filter((d) => d.language === 'en');
   return <>
     <Card>
       <h2>{clip.camera_name} · {dateTime(clip.start)}</h2>
@@ -84,7 +87,7 @@ function Detail({ clip, startMs }: { clip: ClipDetail; startMs: number }) {
       <Actions clip={clip} />
     </Card>
     <Card title={t('clip.description')}>
-      {clip.descriptions.length === 0 ? <p>{t('clip.noDescription')}</p> : clip.descriptions.map((d) => <div key={d.id} lang={d.language}>
+      {described.length === 0 ? <p>{t('clip.noDescription')}</p> : described.map((d) => <div key={d.id} lang={d.language}>
         <p>{d.text}</p>
         <p className="muted">{t('clip.descriptionInferred', { model: d.model })}</p>
       </div>)}
