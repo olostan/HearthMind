@@ -15,6 +15,7 @@ import (
 	"image/color"
 	"image/draw"
 	"image/jpeg"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -183,6 +184,56 @@ func mark(img *image.RGBA, box image.Rectangle, n int) {
 			}
 		}
 	}
+}
+
+// knownNames maps the number of each boxed subject to the name it may be called
+// by: confirmed, or matched strongly, on a camera that allows identification.
+func (c *Core) knownNames(ctx context.Context, numbers map[string]int) (map[int]string, error) {
+	out := map[int]string{}
+	for track, n := range numbers {
+		var allowed bool
+		err := c.DB.Read.QueryRowContext(ctx, `SELECT c.p_identity FROM tracks t JOIN media_assets a ON a.id=t.asset_id
+			JOIN cameras c ON c.id=a.camera_id WHERE t.id=?`, track).Scan(&allowed)
+		if err != nil {
+			return nil, err
+		}
+		refs, err := c.identities(ctx, c.DB.Read, track)
+		if err != nil {
+			return nil, err
+		}
+		if allowed && len(refs) > 0 && refs[0].Name != nil && (refs[0].Certainty == "confirmed" || refs[0].Certainty == "likely") {
+			out[n] = *refs[0].Name
+		}
+	}
+	return out, nil
+}
+
+// introduce tells the model which boxes it can call by name.
+func introduce(names map[int]string) string {
+	if len(names) == 0 {
+		return ""
+	}
+	var known []string
+	for _, n := range slices.Sorted(maps.Keys(names)) {
+		known = append(known, fmt.Sprintf("P%d is %s", n, names[n]))
+	}
+	return " Known subjects: " + strings.Join(known, "; ") + ". Write these names instead of their labels."
+}
+
+// unname turns the names the model wrote back into labels, so that the stored
+// text follows later corrections like any other.
+func unname(text string, names map[int]string) string {
+	done := map[string]bool{}
+	for _, n := range slices.Sorted(maps.Keys(names)) {
+		if name := names[n]; !done[name] {
+			done[name] = true
+			whole := regexp.MustCompile(`(^|[^\pL\pN])` + regexp.QuoteMeta(name) + `($|[^\pL\pN])`)
+			for range 2 { // two mentions can share the character between them
+				text = whole.ReplaceAllString(text, "${1}P"+strconv.Itoa(n)+"${2}")
+			}
+		}
+	}
+	return text
 }
 
 // bindSubjects turns the model's tags into references to the tracks they marked.

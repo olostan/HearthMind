@@ -222,7 +222,7 @@ func (c *Core) System(ctx context.Context, version string) (map[string]any, erro
 	}, nil
 }
 
-const describePrompt = `describe/5. You see ordered frames from one short home camera clip, each preceded by its time.
+const describePrompt = `describe/6. You see ordered frames from one short home camera clip, each preceded by its time.
 People and pets are outlined in yellow boxes labelled P1, P2 and so on. In descriptions and actions, refer to a
 boxed subject only by its label, for example "P1 sits down". The same individual may carry different labels at
 different times. Do not mention the boxes themselves.

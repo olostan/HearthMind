@@ -119,6 +119,9 @@ func (c *Core) Claim(ctx context.Context, worker string, caps []Capability) (*Jo
 			err := t.QueryRowContext(ctx, `SELECT j.id,j.asset_id,a.camera_id,j.policy_version,j.lease_generation FROM jobs j
 				JOIN media_assets a ON a.id=j.asset_id
 				WHERE j.state='PENDING' AND j.processor=? AND j.version=? AND j.model_rev=? AND j.not_before<=? AND a.state='available'
+				-- A description is told who is in the boxes: recognition goes first.
+				AND (j.processor<>'describe' OR NOT EXISTS(SELECT 1 FROM jobs i WHERE i.asset_id=j.asset_id
+					AND i.processor='identify' AND i.state IN ('PENDING','RUNNING')))
 				ORDER BY j.priority DESC, a.start_at DESC, j.created_at LIMIT 1`, cp.Name, cp.Version, cp.ModelRev, c.now()).
 				Scan(&j.ID, &j.AssetID, &camID, &policy, &j.Generation)
 			if errors.Is(err, sql.ErrNoRows) {
