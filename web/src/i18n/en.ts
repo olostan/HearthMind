@@ -320,6 +320,8 @@ export const en = {
   'day.nextClip': 'Next clip',
   'day.prevAppearance': 'Previous appearance',
   'day.nextAppearance': 'Next appearance',
+  'day.share': 'Share link',
+  'day.copied': 'Link copied',
   'day.unzoom': 'Zoom out',
   'day.play': 'Play',
   'day.pause': 'Pause',

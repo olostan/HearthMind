@@ -199,6 +199,7 @@ test('clips: a day on one timeline, following one person across cameras', async 
   await expect(page.getByText('Following Alex')).toBeVisible();
   await expect(page.locator('.viewer video.on')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Next appearance' })).toBeVisible();
+  await expect(page).toHaveURL(/date=\d{4}-\d\d-\d\d&t=\d{10}&camera=/);
   await page.getByText(/^All clips/).click();
   await expect(page.locator('.day-list a').first()).toBeVisible();
   await noOverflow(page);

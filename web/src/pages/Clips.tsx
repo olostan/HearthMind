@@ -25,13 +25,19 @@ function Status() {
 
 const ZOOMS = [['day.zoomDay', MAX_SPAN], ['day.zoom3h', 10_800_000], ['day.zoom1h', 3_600_000], ['day.zoom10m', 600_000], ['day.zoom2m', 120_000]] as const;
 
-function Viewer({ day, entities, who, setWho }: { day: Day; entities: Entity[]; who: string; setWho: (id: string) => void }) {
+/** The moment on screen, as the address keeps it: a camera and a whole second. */
+interface Moment { at: number | null; camera: string }
+
+function Viewer({ day, entities, who, setWho, start: linked, remember }: {
+  day: Day; entities: Entity[]; who: string; setWho: (id: string) => void; start: Moment; remember: (date: string, at: number, camera: string) => void;
+}) {
   const { t, lang } = useI18n();
   const category = useCategory();
   const list = useMemo(() => segments(day.clips, who), [day, who]);
-  const [time, setTime] = useState(() => segments(day.clips, who).at(-1)?.from ?? day.from + 43_200_000);
+  const inDay = linked.at !== null && linked.at >= day.from && linked.at < day.to ? linked.at : null;
+  const [time, setTime] = useState(() => inDay ?? segments(day.clips, who).at(-1)?.from ?? day.from + 43_200_000);
   const [span, setSpan] = useState(3_600_000);
-  const [camera, setCamera] = useState('');
+  const [camera, setCamera] = useState(inDay === null ? '' : linked.camera);
   const [playing, setPlaying] = useState(false);
   const [full, setFull] = useState(false);
   const [names, setNames] = useState(() => localStorage.getItem('hm.boxes') !== 'off');
@@ -52,6 +58,22 @@ function Viewer({ day, entities, who, setWho }: { day: Day; entities: Entity[]; 
 
   const detail = useQuery({ queryKey: ['asset', clip?.asset_id], queryFn: () => api<ClipDetail>(`/assets/${clip!.asset_id}`), enabled: Boolean(clip), placeholderData: keepPreviousData });
   const tracks = detail.data && detail.data.asset_id === clip?.asset_id ? detail.data.tracks ?? [] : [];
+
+  // The address follows what is on screen, a second at a time, once it settles.
+  const second = Math.floor(time / 1000), shownCamera = clip?.camera_id ?? camera;
+  useEffect(() => {
+    const later = setTimeout(() => remember(day.date, second, shownCamera), 400);
+    return () => clearTimeout(later);
+  }, [remember, day.date, second, shownCamera]);
+  const [copied, setCopied] = useState(false);
+  const share = () => {
+    remember(day.date, second, shownCamera);
+    const link = new URL(window.location.href);
+    link.search = new URLSearchParams({ date: day.date, t: String(second), ...(shownCamera && { camera: shownCamera }), ...(who && { entity: who }) }).toString();
+    // The share sheet on a phone; elsewhere the clipboard.
+    if (navigator.share) void navigator.share({ url: link.href }).catch(() => {});
+    else void navigator.clipboard?.writeText(link.href).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); });
+  };
 
   // In full screen the controls float over the picture and get out of the way.
   const [awake, setAwake] = useState(true);
@@ -246,6 +268,7 @@ function Viewer({ day, entities, who, setWho }: { day: Day; entities: Entity[]; 
         <Strip day={day} time={time} span={span} who={who} compact={full} label={t('day.timeline')} colour={colour} clock={clock} onTime={go} onSpan={setSpan} />
         <div className="chips zooms" role="group" aria-label={t('day.zoom')}>
           {ZOOMS.map(([key, value]) => <button key={key} type="button" aria-pressed={span === value} onClick={() => setSpan(value)}>{t(key)}</button>)}
+          <button type="button" onClick={share}>{copied ? t('day.copied') : t('day.share')}</button>
         </div>
       </div>
     </div>
@@ -282,10 +305,25 @@ export function ClipsPage() {
   const [params, setParams] = useSearchParams();
   const date = params.get('date') ?? '', who = params.get('entity') ?? '';
   const entities = useQuery({ queryKey: ['entities'], queryFn: () => api<List<Entity>>('/entities') });
-  const q = useQuery({ queryKey: ['timeline', 'day', date], queryFn: () => api<Day>(`/day${query({ date })}`), refetchInterval: 60_000 });
+  const q = useQuery({ queryKey: ['timeline', 'day', date], queryFn: () => api<Day>(`/day${query({ date })}`), refetchInterval: 60_000, placeholderData: keepPreviousData });
+  // Where a link points; read once, afterwards the address only follows.
+  const [start] = useState<Moment>(() => ({ at: params.get('t') ? Number(params.get('t')) * 1000 : null, camera: params.get('camera') ?? '' }));
+  const address = useRef({ params, setParams });
+  address.current = { params, setParams };
+  const remember = useCallback((day: string, at: number, camera: string) => {
+    const { params: now, setParams: write } = address.current;
+    // A late write must not undo a change of day.
+    if (now.get('date') && now.get('date') !== day) return;
+    const next = new URLSearchParams(now);
+    next.set('date', day);
+    next.set('t', String(at));
+    if (camera) next.set('camera', camera); else next.delete('camera');
+    if (next.toString() !== now.toString()) write(next, { replace: true });
+  }, []);
   const set = (key: string, value: string) => {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value); else next.delete(key);
+    if (key === 'date') { next.delete('t'); next.delete('camera'); }
     setParams(next, { replace: true });
   };
   const shift = (days: number) => {
@@ -303,7 +341,7 @@ export function ClipsPage() {
     <Loaded q={q}>{(day) => <>
       {day.clips.length === 0 && <p>{t('day.empty')} <Link to="/setup">{t('nav.setup')}</Link></p>}
       {/* A new day starts at its latest moment. */}
-      <Viewer key={day.date} day={day} entities={entities.data?.items ?? []} who={who} setWho={(id) => set('entity', id)} />
+      <Viewer key={day.date} day={day} entities={entities.data?.items ?? []} who={who} setWho={(id) => set('entity', id)} start={start} remember={remember} />
     </>}</Loaded>
   </Page>;
 }

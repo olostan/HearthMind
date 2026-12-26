@@ -321,6 +321,8 @@ export const uk: Record<Key, string> = {
   'day.nextClip': 'Наступний запис',
   'day.prevAppearance': 'Попередня поява',
   'day.nextAppearance': 'Наступна поява',
+  'day.share': 'Поділитися посиланням',
+  'day.copied': 'Посилання скопійовано',
   'day.unzoom': 'Зменшити',
   'day.play': 'Відтворити',
   'day.pause': 'Пауза',
