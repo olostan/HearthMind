@@ -253,13 +253,14 @@ function Viewer({ day, entities, who, setWho, start: linked, remember }: {
           {followed && <strong><span className="dot" style={{ background: colour(who) }} />{t('day.following', { name: followed.name })} · </strong>}
           {clip ? `${nameOf(clip.camera_id)} · ${clock(time, true)}` : clock(time, true)}
         </p>}
+        {/* Over the picture, so that coming and going never moves the timeline under a finger. */}
+        {!hidden && others.length > 0 && !who && <div className="also" role="group" aria-label={t('day.also')}>
+          {others.map((id) => <button key={id} type="button" title={`${t('day.also')} ${nameOf(id)}`} onClick={() => setCamera(id)}>⇄ {nameOf(id)}</button>)}</div>}
         {(zoom.following || zoom.zoom > 1) && <button type="button" className="unzoom" onClick={unzoom} aria-label={t('day.unzoom')} title={t('day.unzoom')}>
           {zoom.following ?? `${zoom.zoom}×`} <Icon name="close" />
         </button>}
       </div>
       <div className={hidden ? 'hud away' : 'hud'} onPointerDownCapture={() => setTouched((n) => n + 1)}>
-        {others.length > 0 && !who && <div className="chips also" role="group" aria-label={t('day.also')}><span>{t('day.also')}</span>
-          {others.map((id) => <button key={id} type="button" onClick={() => setCamera(id)}>{nameOf(id)}</button>)}</div>}
         <div className="controls">
           <button type="button" onClick={() => jump(-1, 'clip')} aria-label={t('day.prevClip')} title={t('day.prevClip')}><Icon name="prevClip" /></button>
           <button type="button" onClick={() => jump(-1, 'appearance')} aria-label={t('day.prevAppearance')} title={t('day.prevAppearance')}><Icon name="prevSeen" /></button>
@@ -280,10 +281,10 @@ function Viewer({ day, entities, who, setWho, start: linked, remember }: {
       <span className="key k-gap" />{t('day.legendGap')} <span className="key k-off" />{t('day.legendOff')}
       <span className="key k-unknown" />{t('day.legendUnknown')}
     </p>
-    {clip && <p>
+    <p className="now-shown">{clip && <>
       {present.join(', ')}{present.length > 0 && ' · '}
       <Link to={`/clips/${clip.asset_id}?t=${Math.round(offset * 1000)}`}>{t('day.open')}</Link>
-    </p>}
+    </>}</p>
     <label className="check"><input type="checkbox" checked={names}
       onChange={() => { localStorage.setItem('hm.boxes', names ? 'off' : 'on'); setNames(!names); }} /><span>{t('clip.showNames')}</span></label>
     <ClipList list={list.map((s) => s.clip)} nameOf={nameOf} clock={clock} />

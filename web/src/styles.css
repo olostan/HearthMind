@@ -170,7 +170,10 @@ button.quiet { background: transparent; border: 1px dashed var(--border); color:
 .viewer .stage video[hidden] { display: none; }
 .viewer .stage video, .viewer .stage .overlay { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .viewer .badge { position: absolute; top: .4rem; left: .4rem; margin: 0; padding: .2rem .5rem; border-radius: .3rem; background: #000a; color: #fff; font-size: .8rem; pointer-events: none; }
-.viewer .unzoom { position: absolute; top: .4rem; right: .4rem; display: flex; align-items: center; gap: .3rem; min-height: 2.25rem; padding: .2rem .6rem; border: 0; border-radius: 2rem; background: #000a; color: #fff; }
+.viewer .also { position: absolute; top: .4rem; right: .4rem; display: flex; flex-direction: column; align-items: flex-end; gap: .3rem; }
+.viewer .also button { min-height: 2.25rem; padding: .2rem .6rem; border: 0; border-radius: 2rem; background: #000a; color: #fff; font-size: .8rem; }
+.now-shown { min-height: 3em; }
+.viewer .unzoom { position: absolute; top: 2.6rem; left: .4rem; display: flex; align-items: center; gap: .3rem; min-height: 2.25rem; padding: .2rem .6rem; border: 0; border-radius: 2rem; background: #000a; color: #fff; }
 .viewer .empty-stage { position: absolute; inset: 0; display: grid; place-content: center; margin: 0; padding: 1rem; color: #bbb; text-align: center; }
 .viewer .hud { display: flex; flex-direction: column; gap: .35rem; }
 .viewer .controls { display: flex; justify-content: center; gap: .3rem; }
@@ -192,7 +195,8 @@ button.quiet { background: transparent; border: 1px dashed var(--border); color:
 .viewer.full .strip-canvas { opacity: .8; }
 .viewer.full .zooms { display: none; }
 .viewer.full .badge { top: max(.4rem, env(safe-area-inset-top)); left: max(.4rem, env(safe-area-inset-left)); }
-.viewer.full .unzoom { top: max(.4rem, env(safe-area-inset-top)); right: max(.4rem, env(safe-area-inset-right)); }
+.viewer.full .unzoom { top: calc(max(.4rem, env(safe-area-inset-top)) + 2.2rem); left: max(.4rem, env(safe-area-inset-left)); }
+.viewer.full .also { top: max(.4rem, env(safe-area-inset-top)); right: max(.4rem, env(safe-area-inset-right)); }
 .dot { display: inline-block; width: .6rem; height: .6rem; border-radius: 50%; margin-right: .35rem; }
 .legend .key { display: inline-block; width: 1rem; height: .7rem; margin: 0 .25rem 0 .6rem; border: 1px solid var(--border); }
 .key.k-clip { background: #e09a4d; } .key.k-quiet { background: #2a313b; } .key.k-unknown { background: #0b0d10; } .key.k-off { background: #5a2a2e; }
