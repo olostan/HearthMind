@@ -20,7 +20,7 @@ export function Strip({ day, time, span, who, compact, label, colour, clock, onT
   const images = useRef(new Map<string, HTMLImageElement>());
   const [loaded, setLoaded] = useState(0);
   const [width, setWidth] = useState(0);
-  const top = compact ? 14 : 22, lane = compact ? 18 : 76;
+  const top = compact ? 18 : 22, lane = compact ? 12 : 76;
   const height = top + lane * Math.max(1, day.cameras.length) + 4;
 
   useEffect(() => {

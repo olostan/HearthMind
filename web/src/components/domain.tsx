@@ -6,6 +6,7 @@ import type { Box, Clip, ClipDetail, CoverageSummary, Evidence, IdentityRef, Sta
 import { useI18n, type Key } from '../i18n';
 import { boxAt, offset, percent } from '../lib/format';
 import { Loaded, Modal } from './ui';
+import { single } from '../lib/zoom';
 
 export const CATEGORIES = ['person', 'cat', 'dog', 'bird', 'car', 'truck', 'bicycle', 'motorcycle', 'package', 'object'] as const;
 
@@ -55,12 +56,13 @@ const NAMES_KEY = 'hm.boxes';
 /** Outlines and names over the video, in the video's own pixels. */
 export function Overlay({ tracks, chosen, now, size, names }: { tracks: Track[]; chosen?: Box[] | null; now: number; size: { w: number; h: number }; names: boolean }) {
   const category = useCategory();
-  const marks = names ? tracks.filter((tr) => ['person', 'cat', 'dog'].includes(tr.category)).flatMap((tr) => {
+  const found = names ? tracks.filter((tr) => ['person', 'cat', 'dog'].includes(tr.category)).flatMap((tr) => {
     const box = boxAt(tr.boxes, now);
     const who = tr.identities[0];
     const label = !who?.name || who.certainty === 'unknown' ? category(tr.category) : who.certainty === 'possible' ? `${who.name}?` : who.name;
-    return box ? [{ id: tr.id, box, label }] : [];
+    return box ? [{ id: tr.id, box, label, who: who?.certainty === 'unknown' ? null : who?.entity_id ?? null }] : [];
   }) : [];
+  const marks = single(found, now);
   const picked = chosen ? boxAt(chosen, now) : null;
   if (!marks.length && !picked) return null;
   const text = size.h * 0.045;
@@ -71,7 +73,7 @@ export function Overlay({ tracks, chosen, now, size, names }: { tracks: Track[];
       const base = y > text * 1.3 ? y - text * 0.35 : y + text;
       return <g key={m.id}>
         <rect className="subject" x={x} y={y} width={m.box.w * size.w} height={m.box.h * size.h} />
-        <text x={x + text * 0.2} y={base} fontSize={text}>{m.label}</text>
+        <text x={x + text * 0.2} y={base} style={{ fontSize: `calc(${text}px / var(--zoom, 1))` }}>{m.label}</text>
       </g>;
     })}
     {picked && <rect x={picked.x * size.w} y={picked.y * size.h} width={picked.w * size.w} height={picked.h * size.h} />}

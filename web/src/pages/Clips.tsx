@@ -4,8 +4,10 @@ import { Link, useSearchParams } from 'react-router';
 import { api, query } from '../api/client';
 import type { ClipDetail, Day, DayClip, Entity, List, Overview } from '../api/types';
 import { Overlay, useCategory } from '../components/domain';
+import { Icon } from '../components/icons';
 import { MAX_SPAN, Strip, SUBJECTS } from '../components/strip';
 import { Loaded, Page } from '../components/ui';
+import { useZoom } from '../components/zoom';
 import { useI18n } from '../i18n';
 import { at, segments, step } from '../lib/day';
 
@@ -50,6 +52,16 @@ function Viewer({ day, entities, who, setWho }: { day: Day; entities: Entity[]; 
 
   const detail = useQuery({ queryKey: ['asset', clip?.asset_id], queryFn: () => api<ClipDetail>(`/assets/${clip!.asset_id}`), enabled: Boolean(clip), placeholderData: keepPreviousData });
   const tracks = detail.data && detail.data.asset_id === clip?.asset_id ? detail.data.tracks ?? [] : [];
+
+  // In full screen the controls float over the picture and get out of the way.
+  const [awake, setAwake] = useState(true);
+  const [touched, setTouched] = useState(0);
+  useEffect(() => {
+    if (!full || !playing || !awake) return;
+    const later = setTimeout(() => setAwake(false), 3000);
+    return () => clearTimeout(later);
+  }, [full, playing, awake, touched]);
+  const hidden = full && !awake;
 
   // Only a refusal stops playback; changing the source also rejects the promise.
   const start = useCallback((v: HTMLVideoElement) => {
@@ -136,6 +148,13 @@ function Viewer({ day, entities, who, setWho }: { day: Day; entities: Entity[]; 
     return () => cancelAnimationFrame(frame);
   }, [playing, list, current, clip, stop, time, on]);
 
+  const zoom = useZoom({
+    asset: clip?.asset_id, tracks, video: size,
+    ms: () => { const v = video(); return v && clip && v.readyState >= 2 && v.currentSrc.includes(clip.asset_id) ? v.currentTime * 1000 : position; },
+    nameOf: (tr) => { const id = tr.identities[0]; return id?.name && id.certainty !== 'unknown' ? id.name : category(tr.category); },
+  }, () => { if (full) setAwake((a) => !a); else toggle(); });
+  const unzoom = zoom.reset;
+
   const jump = useCallback((direction: 1 | -1, kind: 'clip' | 'appearance') => {
     const starts = kind === 'clip'
       ? list.map((s) => s.clip.at)
@@ -152,13 +171,13 @@ function Viewer({ day, entities, who, setWho }: { day: Day; entities: Entity[]; 
       if (e.key === 'ArrowLeft') jump(-1, e.shiftKey ? 'clip' : 'appearance');
       else if (e.key === 'ArrowRight') jump(1, e.shiftKey ? 'clip' : 'appearance');
       else if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) setPlaying((p) => !p);
-      else if (e.key === 'Escape') setFull(false);
+      else if (e.key === 'Escape') { setFull(false); unzoom(); }
       else return;
       e.preventDefault();
     };
     window.addEventListener('keydown', keys);
     return () => window.removeEventListener('keydown', keys);
-  }, [jump]);
+  }, [jump, unzoom]);
   useEffect(() => {
     const left = () => { if (!document.fullscreenElement) setFull(false); };
     document.addEventListener('fullscreenchange', left);
@@ -168,56 +187,66 @@ function Viewer({ day, entities, who, setWho }: { day: Day; entities: Entity[]; 
   const toggleFull = () => {
     if (full) { if (document.fullscreenElement) void document.exitFullscreen(); }
     else void root.current?.requestFullscreen?.().catch(() => {});
+    setAwake(true);
     setFull(!full);
   };
 
   const followed = entities.find((e) => e.id === who);
   const present = clip ? [...new Set(clip.who.map((p) => p.name ?? category(p.category)))] : [];
   return <>
-    <div className="row day-people" role="group" aria-label={t('day.follow')}>
+    <div className="chips day-people" role="group" aria-label={t('day.follow')}>
       <button type="button" aria-pressed={!who} onClick={() => setWho('')}>{t('day.everyone')}</button>
       {entities.map((e) => <button key={e.id} type="button" aria-pressed={who === e.id} onClick={() => setWho(e.id)}>
         <span className="dot" style={{ background: colour(e.id) }} />{e.name}</button>)}
     </div>
     <div ref={root} className={full ? 'viewer full' : 'viewer'}>
       <div className="stage">
-        {/* Both always present: a phone only lets an element somebody started go on playing. */}
-        {([0, 1] as const).map((i) => {
-          const held = slot.held[i];
-          const shown = i === on;
-          return <video key={i} ref={(el) => { elements.current[i] = el; }} className={shown ? 'on' : 'next'} hidden={!shown || !clip}
-            src={held ? `/api/v1/assets/${held.asset_id}/media` : undefined} poster={held?.thumbnail_url ?? undefined}
-            playsInline preload={shown || playing ? 'auto' : 'metadata'} onClick={toggle}
-            // A recording that cannot be played is passed over, not waited for.
-            onError={() => { if (shown && playing && stop !== undefined) setTime(stop + 1); }}
-            onLoadedMetadata={(e) => {
-              const v = e.currentTarget;
-              if (!shown) { v.currentTime = waitAt; return; }
-              if (v.videoWidth) setSize({ w: v.videoWidth, h: v.videoHeight });
-              v.currentTime = offset; setPosition(offset * 1000);
-              if (playing) start(v);
-            }} />;
-        })}
-        {clip && <Overlay tracks={tracks} now={position} size={size} names={names} />}
+        <div ref={zoom.surface} className={zoom.zoom > 1 ? 'surface zoomed' : 'surface'} {...zoom.handlers}>
+          <div ref={zoom.layer} className="layer">
+            {/* Both always present: a phone only lets an element somebody started go on playing. */}
+            {([0, 1] as const).map((i) => {
+              const held = slot.held[i];
+              const shown = i === on;
+              return <video key={i} ref={(el) => { elements.current[i] = el; }} className={shown ? 'on' : 'next'} hidden={!shown || !clip}
+                src={held ? `/api/v1/assets/${held.asset_id}/media` : undefined} poster={held?.thumbnail_url ?? undefined}
+                playsInline preload={shown || playing ? 'auto' : 'metadata'}
+                // A recording that cannot be played is passed over, not waited for.
+                onError={() => { if (shown && playing && stop !== undefined) setTime(stop + 1); }}
+                onLoadedMetadata={(e) => {
+                  const v = e.currentTarget;
+                  if (!shown) { v.currentTime = waitAt; return; }
+                  if (v.videoWidth) setSize({ w: v.videoWidth, h: v.videoHeight });
+                  v.currentTime = offset; setPosition(offset * 1000);
+                  if (playing) start(v);
+                }} />;
+            })}
+            {clip && <Overlay tracks={tracks} now={position} size={size} names={names} />}
+          </div>
+        </div>
         {!clip && <p className="empty-stage">{who ? t('day.notSeen', { name: followed?.name ?? '' }) : t('day.nothing')}</p>}
-        {(followed || clip) && <p className="badge">
+        {!hidden && (followed || clip) && <p className="badge">
           {followed && <strong><span className="dot" style={{ background: colour(who) }} />{t('day.following', { name: followed.name })} · </strong>}
           {clip ? `${nameOf(clip.camera_id)} · ${clock(time, true)}` : clock(time, true)}
         </p>}
+        {(zoom.following || zoom.zoom > 1) && <button type="button" className="unzoom" onClick={unzoom} aria-label={t('day.unzoom')} title={t('day.unzoom')}>
+          {zoom.following ?? `${zoom.zoom}×`} <Icon name="close" />
+        </button>}
       </div>
-      {others.length > 0 && !who && <div className="row also">{t('day.also')}
-        {others.map((id) => <button key={id} type="button" onClick={() => setCamera(id)}>{nameOf(id)}</button>)}</div>}
-      <div className="row controls">
-        <button type="button" onClick={() => jump(-1, 'clip')} aria-label={t('day.prevClip')} title={t('day.prevClip')}>⏮</button>
-        <button type="button" onClick={() => jump(-1, 'appearance')}>◀ {t('day.appearance')}</button>
-        <button type="button" className="primary" onClick={toggle}>{playing ? t('day.pause') : t('day.play')}</button>
-        <button type="button" onClick={() => jump(1, 'appearance')}>{t('day.appearance')} ▶</button>
-        <button type="button" onClick={() => jump(1, 'clip')} aria-label={t('day.nextClip')} title={t('day.nextClip')}>⏭</button>
-        <button type="button" onClick={toggleFull} aria-pressed={full}>{full ? t('day.exitFull') : t('day.full')}</button>
-      </div>
-      <Strip day={day} time={time} span={span} who={who} compact={full} label={t('day.timeline')} colour={colour} clock={clock} onTime={go} onSpan={setSpan} />
-      <div className="row zooms" role="group" aria-label={t('day.zoom')}>
-        {ZOOMS.map(([key, value]) => <button key={key} type="button" aria-pressed={span === value} onClick={() => setSpan(value)}>{t(key)}</button>)}
+      <div className={hidden ? 'hud away' : 'hud'} onPointerDownCapture={() => setTouched((n) => n + 1)}>
+        {others.length > 0 && !who && <div className="chips also" role="group" aria-label={t('day.also')}><span>{t('day.also')}</span>
+          {others.map((id) => <button key={id} type="button" onClick={() => setCamera(id)}>{nameOf(id)}</button>)}</div>}
+        <div className="controls">
+          <button type="button" onClick={() => jump(-1, 'clip')} aria-label={t('day.prevClip')} title={t('day.prevClip')}><Icon name="prevClip" /></button>
+          <button type="button" onClick={() => jump(-1, 'appearance')} aria-label={t('day.prevAppearance')} title={t('day.prevAppearance')}><Icon name="prevSeen" /></button>
+          <button type="button" className="primary" onClick={toggle} aria-label={playing ? t('day.pause') : t('day.play')} title={playing ? t('day.pause') : t('day.play')}><Icon name={playing ? 'pause' : 'play'} /></button>
+          <button type="button" onClick={() => jump(1, 'appearance')} aria-label={t('day.nextAppearance')} title={t('day.nextAppearance')}><Icon name="nextSeen" /></button>
+          <button type="button" onClick={() => jump(1, 'clip')} aria-label={t('day.nextClip')} title={t('day.nextClip')}><Icon name="nextClip" /></button>
+          <button type="button" onClick={toggleFull} aria-label={full ? t('day.exitFull') : t('day.full')} title={full ? t('day.exitFull') : t('day.full')}><Icon name={full ? 'close' : 'full'} /></button>
+        </div>
+        <Strip day={day} time={time} span={span} who={who} compact={full} label={t('day.timeline')} colour={colour} clock={clock} onTime={go} onSpan={setSpan} />
+        <div className="chips zooms" role="group" aria-label={t('day.zoom')}>
+          {ZOOMS.map(([key, value]) => <button key={key} type="button" aria-pressed={span === value} onClick={() => setSpan(value)}>{t(key)}</button>)}
+        </div>
       </div>
     </div>
     <p className="legend muted">
