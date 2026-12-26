@@ -71,9 +71,34 @@ export function parseItems(text: string): { name: string; quantity_text?: string
   });
 }
 export const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
-/** Boxes of a track nearest to a playback time, if within one sampling step. */
-export function boxAt<T extends { t_ms: number }>(boxes: T[], ms: number, tolerance = 400): T | null {
-  let best: T | null = null;
-  for (const b of boxes) if (!best || Math.abs(b.t_ms - ms) < Math.abs(best.t_ms - ms)) best = b;
-  return best && Math.abs(best.t_ms - ms) <= tolerance ? best : null;
+type Sampled = { t_ms: number; x?: number; y?: number; w?: number; h?: number };
+const SIDES = ['x', 'y', 'w', 'h'] as const;
+
+/**
+ * Where a track's box is at a playback time. Boxes are sampled a few times a
+ * second, so between two samples the box glides, a little averaged with its
+ * neighbours to take the shake out, and a missed sample or two is bridged.
+ * Before the first and after the last it stays only for one sampling step.
+ */
+export function boxAt<T extends Sampled>(boxes: T[], ms: number, tolerance = 400, bridge = 1200): T | null {
+  let before = -1, after = -1;
+  for (let i = 0; i < boxes.length; i++) {
+    const t = boxes[i]!.t_ms;
+    if (t <= ms && (before < 0 || t > boxes[before]!.t_ms)) before = i;
+    if (t >= ms && (after < 0 || t < boxes[after]!.t_ms)) after = i;
+  }
+  const a = boxes[before], b = boxes[after];
+  if (!a || !b || b.t_ms - a.t_ms > bridge) {
+    const near = [a, b].filter((c): c is T => !!c && Math.abs(c.t_ms - ms) <= tolerance);
+    return near.sort((p, q) => Math.abs(p.t_ms - ms) - Math.abs(q.t_ms - ms))[0] ?? null;
+  }
+  const part = b.t_ms === a.t_ms ? 0 : (ms - a.t_ms) / (b.t_ms - a.t_ms);
+  const calm = (i: number, side: (typeof SIDES)[number]) => {
+    const here = boxes[i]!;
+    const next = [boxes[i - 1], boxes[i + 1]].filter((c): c is T => !!c && Math.abs(c.t_ms - here.t_ms) <= 500);
+    return next.length === 2 ? (next[0]![side]! + 2 * here[side]! + next[1]![side]!) / 4 : here[side]!;
+  };
+  const out = { ...a, t_ms: ms };
+  for (const side of SIDES) if (a[side] !== undefined) out[side] = calm(before, side) * (1 - part) + calm(after, side) * part;
+  return out;
 }

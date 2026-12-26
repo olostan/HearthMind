@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Track } from '../src/api/types';
 import { locate, pick, subjectOf } from '../src/lib/follow';
+import { boxAt } from '../src/lib/format';
 import { clampView, content, frame, pictureAt, single, steady, viewOf, zoomAt } from '../src/lib/zoom';
 
 const stage = { w: 400, h: 400 }, c = content(stage, { w: 1600, h: 900 });
@@ -48,5 +49,15 @@ describe('follow', () => {
     expect(locate([track('t9', 'alex', 0.5)], 'b', subject, 0)?.subject.track).toBe('t9');
     expect(locate([track('t9', null, 0.5)], 'b', subject, 0)).toBeNull();
     expect(locate(tracks, 'a', subject, 9000)).toBeNull();
+  });
+});
+
+describe('boxes between samples', () => {
+  const box = (t_ms: number, x: number) => ({ t_ms, x, y: 0, w: 0.1, h: 0.2 });
+  it('glides, bridges a short gap and lets go after a long one', () => {
+    expect(boxAt([box(0, 0.1), box(200, 0.3)], 100)?.x).toBeCloseTo(0.2);
+    expect(boxAt([box(0, 0.1), box(1000, 0.3)], 500)?.x).toBeCloseTo(0.2);
+    expect(boxAt([box(0, 0.1), box(3000, 0.3)], 1500)).toBeNull();
+    expect(boxAt([box(0, 0.1), box(3000, 0.3)], 300)?.x).toBe(0.1);
   });
 });

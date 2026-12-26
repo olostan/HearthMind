@@ -76,7 +76,8 @@ describe('helpers', () => {
   it('parses items without inventing quantities', () => expect(parseItems('milk\n eggs , 6 \n\n')).toEqual([{ name: 'milk' }, { name: 'eggs', quantity_text: '6' }]));
   it('only draws a box near the current time', () => {
     const b = [{ t_ms: 1000 }, { t_ms: 2000 }];
-    expect(boxAt(b, 1900)).toBe(b[1]);
+    expect(boxAt(b, 1900)).toEqual({ t_ms: 1900 });
+    expect(boxAt(b, 2300)).toBe(b[1]);
     expect(boxAt(b, 5000)).toBeNull();
   });
   it('clamps mask rectangles to the image', () => expect(rectangle(90, -10, 50, 30)).toEqual([[0.9, 0], [1, 0], [1, 0.2], [0.9, 0.2]]));
