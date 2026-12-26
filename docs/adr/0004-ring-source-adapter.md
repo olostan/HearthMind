@@ -4,6 +4,12 @@
 - **Date:** 2026-12-24
 - **Owners:** HearthMind maintainers
 
+**Addition (2026-12-24, owner direction):** the adapter serves a loopback control
+interface, protected by a shared secret, so an administrator can sign in to Ring,
+choose cameras and start downloads from the web app. The Ring password passes
+through the core to the adapter and is not stored or logged; the token stays with
+the adapter.
+
 ## Context
 
 Ring is the first source to support. Ring offers no official consumer download API. `ring-doorbell` is reverse-engineered. Ring's terms forbid reverse engineering of its software; whether that covers API clients is unclear. The owner accepts this risk. Resolves Q8.

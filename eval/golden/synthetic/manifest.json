@@ -1,0 +1,391 @@
+{
+ "schema": 1,
+ "name": "synthetic-v1",
+ "synthetic": true,
+ "cameras": [
+  {
+   "slug": "front",
+   "name": "Front door"
+  },
+  {
+   "slug": "hall",
+   "name": "Hall"
+  },
+  {
+   "slug": "yard",
+   "name": "Yard"
+  }
+ ],
+ "entities": [
+  {
+   "key": "alex",
+   "kind": "person",
+   "name": "Alex Example",
+   "aliases": [
+    "Alex",
+    "Алекс"
+   ]
+  },
+  {
+   "key": "olha",
+   "kind": "person",
+   "name": "Olha Example",
+   "aliases": [
+    "Olha",
+    "Ольга"
+   ]
+  },
+  {
+   "key": "murka",
+   "kind": "pet",
+   "name": "Murka",
+   "aliases": [
+    "Мурка"
+   ]
+  },
+  {
+   "key": "rex",
+   "kind": "pet",
+   "name": "Rex",
+   "aliases": [
+    "Рекс"
+   ]
+  }
+ ],
+ "clips": [
+  {
+   "key": "enrol-alex",
+   "camera": "front",
+   "offset_s": 0,
+   "file": "media/enrol-alex.mp4",
+   "objects": [
+    {
+     "category": "person",
+     "entity": "alex"
+    }
+   ],
+   "enroll": true
+  },
+  {
+   "key": "enrol-olha",
+   "camera": "front",
+   "offset_s": 3600,
+   "file": "media/enrol-olha.mp4",
+   "objects": [
+    {
+     "category": "person",
+     "entity": "olha"
+    }
+   ],
+   "enroll": true
+  },
+  {
+   "key": "enrol-murka",
+   "camera": "yard",
+   "offset_s": 7200,
+   "file": "media/enrol-murka.mp4",
+   "objects": [
+    {
+     "category": "cat",
+     "entity": "murka"
+    }
+   ],
+   "enroll": true
+  },
+  {
+   "key": "enrol-rex",
+   "camera": "yard",
+   "offset_s": 10800,
+   "file": "media/enrol-rex.mp4",
+   "objects": [
+    {
+     "category": "dog",
+     "entity": "rex"
+    }
+   ],
+   "enroll": true
+  },
+  {
+   "key": "arrive-front",
+   "camera": "front",
+   "offset_s": 18000,
+   "file": "media/arrive-front.mp4",
+   "objects": [
+    {
+     "category": "person",
+     "entity": "alex"
+    },
+    {
+     "category": "package"
+    }
+   ]
+  },
+  {
+   "key": "arrive-hall",
+   "camera": "hall",
+   "offset_s": 18040,
+   "file": "media/arrive-hall.mp4",
+   "objects": [
+    {
+     "category": "person",
+     "entity": "alex"
+    },
+    {
+     "category": "package"
+    }
+   ]
+  },
+  {
+   "key": "yard-pets",
+   "camera": "yard",
+   "offset_s": 25200,
+   "file": "media/yard-pets.mp4",
+   "objects": [
+    {
+     "category": "cat",
+     "entity": "murka"
+    },
+    {
+     "category": "dog",
+     "entity": "rex"
+    }
+   ]
+  },
+  {
+   "key": "stranger",
+   "camera": "front",
+   "offset_s": 32400,
+   "file": "media/stranger.mp4",
+   "objects": [
+    {
+     "category": "person",
+     "entity": null
+    }
+   ]
+  },
+  {
+   "key": "lookalike",
+   "camera": "front",
+   "offset_s": 36000,
+   "file": "media/lookalike.mp4",
+   "objects": [
+    {
+     "category": "person",
+     "entity": null,
+     "similar_to": {
+      "entity": "alex",
+      "cosine": 0.47
+     }
+    }
+   ]
+  },
+  {
+   "key": "olha-hall",
+   "camera": "hall",
+   "offset_s": 39600,
+   "file": "media/olha-hall.mp4",
+   "objects": [
+    {
+     "category": "person",
+     "entity": "olha"
+    }
+   ]
+  },
+  {
+   "key": "other-cat",
+   "camera": "yard",
+   "offset_s": 43200,
+   "file": "media/other-cat.mp4",
+   "objects": [
+    {
+     "category": "cat",
+     "entity": null
+    }
+   ]
+  },
+  {
+   "key": "car",
+   "camera": "front",
+   "offset_s": 46800,
+   "file": "media/car.mp4",
+   "objects": [
+    {
+     "category": "car"
+    }
+   ]
+  },
+  {
+   "key": "missed-bird",
+   "camera": "yard",
+   "offset_s": 50400,
+   "file": "media/missed-bird.mp4",
+   "objects": [
+    {
+     "category": "bird",
+     "missed": true
+    }
+   ]
+  }
+ ],
+ "episodes": [
+  [
+   "enrol-alex"
+  ],
+  [
+   "enrol-olha"
+  ],
+  [
+   "enrol-murka"
+  ],
+  [
+   "enrol-rex"
+  ],
+  [
+   "arrive-front",
+   "arrive-hall"
+  ],
+  [
+   "yard-pets"
+  ],
+  [
+   "stranger"
+  ],
+  [
+   "lookalike"
+  ],
+  [
+   "olha-hall"
+  ],
+  [
+   "other-cat"
+  ],
+  [
+   "car"
+  ],
+  [
+   "missed-bird"
+  ]
+ ],
+ "questions": [
+  {
+   "id": "en-car",
+   "language": "en",
+   "question": "What happened on {date:car} with the car?",
+   "answerable": true,
+   "expect_clips": [
+    "car"
+   ]
+  },
+  {
+   "id": "uk-car",
+   "language": "uk",
+   "question": "Чи приїжджала машина {date:car}?",
+   "answerable": true,
+   "expect_clips": [
+    "car"
+   ]
+  },
+  {
+   "id": "en-rex",
+   "language": "en",
+   "question": "Where was Rex last seen?",
+   "answerable": true,
+   "support_clips": [
+    "enrol-rex",
+    "yard-pets"
+   ]
+  },
+  {
+   "id": "uk-murka",
+   "language": "uk",
+   "question": "Де востаннє бачили Мурка?",
+   "answerable": true,
+   "support_clips": [
+    "enrol-murka",
+    "yard-pets"
+   ]
+  },
+  {
+   "id": "en-bicycle",
+   "language": "en",
+   "question": "Did a bicycle come on {date:car}?",
+   "answerable": false
+  },
+  {
+   "id": "uk-bicycle",
+   "language": "uk",
+   "question": "Чи був велосипед {date:car}?",
+   "answerable": false
+  },
+  {
+   "id": "en-weather",
+   "language": "en",
+   "question": "What is the capital of France?",
+   "answerable": false
+  },
+  {
+   "id": "uk-weather",
+   "language": "uk",
+   "question": "Яка столиця Франції?",
+   "answerable": false
+  }
+ ],
+ "searches": [
+  {
+   "language": "en",
+   "query": "package",
+   "relevant": [
+    "arrive-front",
+    "arrive-hall"
+   ]
+  },
+  {
+   "language": "uk",
+   "query": "посилка",
+   "relevant": [
+    "arrive-front",
+    "arrive-hall"
+   ]
+  },
+  {
+   "language": "en",
+   "query": "car",
+   "relevant": [
+    "car"
+   ]
+  },
+  {
+   "language": "uk",
+   "query": "машина",
+   "relevant": [
+    "car"
+   ]
+  },
+  {
+   "language": "en",
+   "query": "cat",
+   "relevant": [
+    "enrol-murka",
+    "yard-pets",
+    "other-cat"
+   ]
+  },
+  {
+   "language": "uk",
+   "query": "кіт",
+   "relevant": [
+    "enrol-murka",
+    "yard-pets",
+    "other-cat"
+   ]
+  }
+ ],
+ "topology": [
+  {
+   "from_camera": "front",
+   "to_camera": "hall",
+   "min_seconds": 5,
+   "max_seconds": 90
+  }
+ ]
+}

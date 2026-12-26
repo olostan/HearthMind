@@ -1,0 +1,27 @@
+[Unit]
+Description=HearthMind core
+After=network.target
+
+[Service]
+User=hearthmind
+SupplementaryGroups=hm-spool
+ExecStart=/usr/local/bin/hearthd serve
+UMask=0007
+ReadWritePaths=/var/lib/hearthmind /var/lib/hearthmind-spool
+# Add export and extra volume directories with a drop-in:
+#   systemctl edit hearthd  ->  [Service] ReadWritePaths=/mnt/archive/hearthmind
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,280 @@
+{
+ "schema": 1,
+ "models": {
+  "detector-dfine-s": {
+   "repo": "onnx-community/dfine_s_coco-ONNX",
+   "revision": "a3cf03147a9b86c78475139115c8ac142577352d",
+   "license": "Apache-2.0 (upstream ustc-community/dfine-small-coco)",
+   "files": {
+    "config.json": {
+     "sha256": "9338ef3863d6e95627d4ab06009fa85b1dd523b346b5c3595de2b08862136e99",
+     "size": 6656
+    },
+    "preprocessor_config.json": {
+     "sha256": "cd38cd59999e7a95d68e487fbe5132df3d4e5c32a0836add57e6126ba0c4eaf1",
+     "size": 444
+    },
+    "onnx/model.onnx": {
+     "sha256": "cd8a49a945feda6d28c6304ae8ae85c2759ba1d78a5a83a22c5ce8db82ef7238",
+     "size": 41535197
+    }
+   },
+   "size": 41542297
+  },
+  "detector-rfdetr-nano": {
+   "repo": "onnx-community/rfdetr_nano-ONNX",
+   "revision": "eae21cee0687a91bcf9fa071605c48d7705d2d91",
+   "license": "Apache-2.0",
+   "files": {
+    "config.json": {
+     "sha256": "246ba9f59fb646d9c76de7a6b8d0b36babc06f03564bb68c5d46fa01eb21faac",
+     "size": 3213
+    },
+    "preprocessor_config.json": {
+     "sha256": "2e1eccd7d40143055fe4be530e27dc8eee3e0fe1359928b3f27a31e80582ab37",
+     "size": 444
+    },
+    "onnx/model.onnx": {
+     "sha256": "9cbac6b11ce34a03034e4d5a24cfac5f18632fd6761d1311dd640232088d7fee",
+     "size": 108074865
+    }
+   },
+   "size": 108078522
+  },
+  "face-yunet": {
+   "repo": "opencv/face_detection_yunet",
+   "revision": "3cc26e7f1014a5ee5d74a42acee58bafc9d0a310",
+   "license": "MIT",
+   "files": {
+    "face_detection_yunet_2023mar.onnx": {
+     "sha256": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
+     "size": 232589
+    }
+   },
+   "size": 232589
+  },
+  "face-sface": {
+   "repo": "opencv/face_recognition_sface",
+   "revision": "3d7082438a6e4551e840c9b2bb60b71e8da4b524",
+   "license": "Apache-2.0",
+   "files": {
+    "face_recognition_sface_2021dec.onnx": {
+     "sha256": "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79",
+     "size": 38696353
+    }
+   },
+   "size": 38696353
+  },
+  "appearance-clip-l": {
+   "repo": "Xenova/clip-vit-large-patch14",
+   "revision": "c307790166907339eed5a9a53a249af534102536",
+   "license": "MIT (upstream openai/clip-vit-large-patch14)",
+   "files": {
+    "preprocessor_config.json": {
+     "sha256": "6f638fb9401a6d6296feff533ee7efe657b787c49f954f82f5906b36ef2a1b1f",
+     "size": 520
+    },
+    "onnx/vision_model.onnx": {
+     "sha256": "ff49f8aa57c7abfd26e382eb083e4dbf988505223a9bd3767dbfd4e729206709",
+     "size": 1216438437
+    }
+   }
+  },
+  "speech-whisper-small": {
+   "repo": "Systran/faster-whisper-small",
+   "revision": "536b0662742c02347bc0e980a01041f333bce120",
+   "license": "MIT",
+   "files": {
+    "config.json": {
+     "sha256": "b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828",
+     "size": 2370
+    },
+    "model.bin": {
+     "sha256": "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671",
+     "size": 483546902
+    },
+    "tokenizer.json": {
+     "sha256": "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab",
+     "size": 2203239
+    },
+    "vocabulary.txt": {
+     "sha256": "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913",
+     "size": 459861
+    }
+   },
+   "size": 486212372
+  },
+  "speech-whisper-turbo": {
+   "repo": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+   "revision": "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf",
+   "license": "MIT",
+   "files": {
+    "config.json": {
+     "sha256": "b0253ea6c0d3bea6b1e19e91a02acfd3b53f4467362efcb5a3e6b16c9b3a9b7e",
+     "size": 2263
+    },
+    "model.bin": {
+     "sha256": "e76620f83d5f5b69efd3d87e3dc180c1bd21df9fbebacfd4335e5e1efcc018da",
+     "size": 1617884929
+    },
+    "tokenizer.json": {
+     "sha256": "297b13372ac43916285644fb9687add3cc62ee2a1adb60da3dc25cc94c1871fd",
+     "size": 2710337
+    },
+    "preprocessor_config.json": {
+     "sha256": "7ccc62c6f2765af1f3b46c00c9b5894426835a05021c8b9c01eecb6dfb542711",
+     "size": 340
+    },
+    "vocabulary.json": {
+     "sha256": "c69260f2ab26d659b7c398f9a2b2b48ed0df16c3b47d7326782fd9cba71690c1",
+     "size": 1068114
+    }
+   },
+   "size": 1621665983
+  },
+  "embed-bge-m3": {
+   "repo": "BAAI/bge-m3",
+   "revision": "5617a9f61b028005a4858fdac845db406aefb181",
+   "license": "MIT",
+   "files": {
+    "onnx/model.onnx": {
+     "sha256": "f84251230831afb359ab26d9fd37d5936d4d9bb5d1d5410e66442f630f24435b",
+     "size": 724923
+    },
+    "onnx/model.onnx_data": {
+     "sha256": "1eebfb28493f67bba03ce0ef64bfdc7fc5a3bd9d7493f818bb1d78cd798416b4",
+     "size": 2266820608
+    },
+    "onnx/tokenizer.json": {
+     "sha256": "6710678b12670bc442b99edc952c4d996ae309a7020c1fa0096dd245c2faf790",
+     "size": 17082821
+    },
+    "onnx/config.json": {
+     "sha256": "f24afd5de914fba8c668426c43d208a1a54022500c63b2c160be20891686fce8",
+     "size": 698
+    },
+    "onnx/Constant_7_attr__value": {
+     "sha256": "cdf16f72c5d07b36484056e601ed9687f78477e5d85cee85a34f2406b7fb5906",
+     "size": 65552
+    }
+   },
+   "size": 2284694602
+  },
+  "embed-e5-small": {
+   "repo": "intfloat/multilingual-e5-small",
+   "revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+   "license": "MIT",
+   "files": {
+    "onnx/model.onnx": {
+     "sha256": "ca456c06b3a9505ddfd9131408916dd79290368331e7d76bb621f1cba6bc8665",
+     "size": 470268510
+    },
+    "onnx/tokenizer.json": {
+     "sha256": "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39",
+     "size": 17082730
+    },
+    "onnx/config.json": {
+     "sha256": "bbb7c1333fc4b3e27fbc9cd5d2070aabcc1d4dfb99917c3633e772f97545a6b6",
+     "size": 653
+    }
+   },
+   "size": 487351893
+  },
+  "audio-ced-tiny": {
+   "repo": "mispeech/ced-tiny",
+   "revision": "ace276d29dd0bb3f3517b0fa8cf300738c409019",
+   "license": "Apache-2.0",
+   "files": {
+    "model.onnx": {
+     "sha256": "3890f227660be71886ff48633d11a731993e0206db8a486781412c28a0873435",
+     "size": 6681767
+    },
+    "config.json": {
+     "sha256": "3a060c57c28b8138cf66bbab2c0dcab79f07c871b600f52a06f2652bf3cad2bd",
+     "size": 25058
+    },
+    "preprocessor_config.json": {
+     "sha256": "668fbf4f00f9e3915de04fc07a621434ef1746b933662840623a9701291ca55a",
+     "size": 384
+    },
+    "README.md": {
+     "sha256": "a9775d7177ed3c12a1b836aa8d544c485dd37c694f49f4fdb2f5c85255fef7f6",
+     "size": 3402
+    }
+   },
+   "size": 6710611
+  },
+  "diar-segmentation": {
+   "repo": "onnx-community/pyannote-segmentation-3.0",
+   "revision": "733a93b6473d019a773298e08cefa686894b1854",
+   "license": "MIT (upstream pyannote/segmentation-3.0)",
+   "files": {
+    "onnx/model.onnx": {
+     "sha256": "057ee564753071c0b09b5b611648b50ac188d50846bff5f01e9f7bbf1591ea25",
+     "size": 5986908
+    },
+    "config.json": {
+     "sha256": "5a4c6bb4f49f1b47c9bd398aac78b8cd4a9f30a0ff91b5c2dc68d05e13e160cf",
+     "size": 408
+    },
+    "preprocessor_config.json": {
+     "sha256": "dfc7d35a3895f8997eb94521e28b1921c03480a34fa9bcbb6bef1f1934f81480",
+     "size": 158
+    }
+   },
+   "size": 5987474
+  },
+  "diar-embedding": {
+   "repo": "onnx-community/wespeaker-voxceleb-resnet34-LM",
+   "revision": "6a61a1833ff2583aabeba044f5c8221f00b67ceb",
+   "license": "CC-BY-4.0 (WeSpeaker; attribution required)",
+   "files": {
+    "onnx/model.onnx": {
+     "sha256": "3955447b0499dc9e0a4541a895df08b03c69098eba4e56c02b5603e9f7f4fcbb",
+     "size": 26535549
+    },
+    "config.json": {
+     "sha256": "4a65a1544d2085d7819632f130583d83f6815f49ef6c8ba6c8eb460bd4085041",
+     "size": 38
+    },
+    "preprocessor_config.json": {
+     "sha256": "a81bbded0530b1bf5c3d395d2c5c7c266686e348be5989171290ace960f24ec2",
+     "size": 371
+    }
+   },
+   "size": 26535958
+  },
+  "ocr-det": {
+   "repo": "PaddlePaddle/PP-OCRv5_mobile_det_onnx",
+   "revision": "e6f4fa85f00e168c862bc462aebca69eef9b3d3d",
+   "license": "Apache-2.0",
+   "files": {
+    "inference.onnx": {
+     "sha256": "a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d",
+     "size": 4826518
+    },
+    "inference.yml": {
+     "sha256": "98069072e1b6b37d727fd9d9f11725faa46d6ea0de012f2ed26caea011c37699",
+     "size": 903
+    }
+   },
+   "size": 4827421
+  },
+  "ocr-rec-eslav": {
+   "repo": "PaddlePaddle/eslav_PP-OCRv5_mobile_rec_onnx",
+   "revision": "9a32171fc5718746875e1a261818884517975013",
+   "license": "Apache-2.0",
+   "files": {
+    "inference.onnx": {
+     "sha256": "b3018ef2b09a0250b6e0c8e871c927098363e5fd4df890cc68e8358eb0aaf1bd",
+     "size": 7887627
+    },
+    "inference.yml": {
+     "sha256": "025039bac23eb4a308efcefa4d58eab3af440767815c6ba6938468bf6353ee5a",
+     "size": 4538
+    }
+   },
+   "size": 7892165
+  }
+ }
+}

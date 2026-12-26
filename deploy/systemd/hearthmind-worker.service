@@ -1,0 +1,32 @@
+[Unit]
+Description=HearthMind perception worker
+After=hearthd.service
+Wants=hearthd.service
+
+[Service]
+User=hm-worker
+Environment=HM_CORE_URL=http://127.0.0.1:8490
+Environment=HM_WORKER_TOKEN_FILE=/etc/hearthmind/worker.token
+Environment=HM_MODEL_DIR=/var/lib/hearthmind-models
+Environment=HM_MODEL_LOCK=/usr/local/lib/hearthmind/src/workers/models.lock.json
+# Optional overrides, e.g. HM_COORDINATOR=resource-leased
+EnvironmentFile=-/etc/hearthmind/worker.env
+ExecStart=/usr/local/lib/hearthmind/venv-workers/bin/hm-worker
+Nice=10
+IPAddressDeny=any
+IPAddressAllow=localhost
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
