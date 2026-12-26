@@ -35,7 +35,6 @@ function Viewer({ day, entities, who, setWho }: { day: Day; entities: Entity[]; 
   const [names, setNames] = useState(() => localStorage.getItem('hm.boxes') !== 'off');
   const [position, setPosition] = useState(0);
   const [size, setSize] = useState({ w: 16, h: 9 });
-  const video = useRef<HTMLVideoElement>(null);
   const root = useRef<HTMLDivElement>(null);
 
   const current = at(list, time, camera);
@@ -73,26 +72,49 @@ function Viewer({ day, entities, who, setWho }: { day: Day; entities: Entity[]; 
     setTime(bounded);
   }, [day]);
   const offset = clip ? Math.max(0, time - clip.at) / 1000 : 0;
+
+  // What playback will most likely show next. Two video elements take turns:
+  // while one plays, the other loads this and waits at the right moment.
+  const stop = current?.to;
+  const after = stop === undefined ? list.find((s) => s.from > time)
+    : list.find((s) => s.clip !== clip && s.from <= stop && s.to > stop + 500) ?? list.find((s) => s.clip !== clip && s.from >= stop - 250);
+  const upcoming = after?.clip;
+  const waitAt = after ? Math.max(0, Math.max(after.from, stop ?? after.from) - after.clip.at) / 1000 : 0;
+  useQuery({ queryKey: ['asset', upcoming?.asset_id], queryFn: () => api<ClipDetail>(`/assets/${upcoming!.asset_id}`), enabled: Boolean(upcoming) });
+  const elements = useRef<(HTMLVideoElement | null)[]>([null, null]);
+  const slots = useRef<{ on: 0 | 1; held: (DayClip | undefined)[] }>({ on: 0, held: [undefined, undefined] });
+  const slot = slots.current;
+  const other = (): 0 | 1 => (slot.on === 0 ? 1 : 0);
+  if (clip && slot.held[slot.on]?.asset_id !== clip.asset_id) {
+    if (slot.held[other()]?.asset_id === clip.asset_id) slot.on = other();
+    else slot.held[slot.on] = clip;
+  }
+  if (upcoming && upcoming.asset_id !== clip?.asset_id) slot.held[other()] = upcoming;
+  const on = slot.on;
+  const video = () => elements.current[on];
+  // A phone lets an element play later only if it was touched by a tap.
+  const toggle = () => { if (!playing) elements.current[other()]?.load(); setPlaying(!playing); };
   useEffect(() => {
-    const v = video.current;
+    const v = video();
     if (!v || !clip || v.readyState < 1) return;
+    if (v.videoWidth) setSize({ w: v.videoWidth, h: v.videoHeight });
     if (Math.abs(v.currentTime - offset) > (playing ? 1.5 : 0.05)) v.currentTime = offset;
     setPosition(v.currentTime * 1000);
-  }, [clip, offset, playing]);
+  }, [clip, offset, playing, on]);
   useEffect(() => {
-    const v = video.current;
+    const v = video();
+    elements.current[on === 0 ? 1 : 0]?.pause();
     if (!v) return;
     if (playing && clip) start(v);
     else v.pause();
-  }, [playing, clip, start]);
+  }, [playing, clip, start, on]);
 
   // Playback: the video sets the time, and past the end of a segment the next
   // one follows, on whichever camera it is.
-  const stop = current?.to;
   useEffect(() => {
     if (!playing) return;
     let frame = requestAnimationFrame(function tick() {
-      const v = video.current;
+      const v = video();
       const next = () => {
         const after = list.find((s) => s.from >= (stop ?? time) - 250 && s !== current) ?? list.find((s) => s.from > time);
         const also = stop !== undefined ? list.find((s) => s !== current && s.from <= stop && s.to > stop + 500) : undefined;
@@ -112,7 +134,7 @@ function Viewer({ day, entities, who, setWho }: { day: Day; entities: Entity[]; 
       frame = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(frame);
-  }, [playing, list, current, clip, stop, time]);
+  }, [playing, list, current, clip, stop, time, on]);
 
   const jump = useCallback((direction: 1 | -1, kind: 'clip' | 'appearance') => {
     const starts = kind === 'clip'
@@ -159,17 +181,23 @@ function Viewer({ day, entities, who, setWho }: { day: Day; entities: Entity[]; 
     </div>
     <div ref={root} className={full ? 'viewer full' : 'viewer'}>
       <div className="stage">
-        {/* Always present: a phone only lets an element somebody started go on playing. */}
-        <video ref={video} src={clip ? `/api/v1/assets/${clip.asset_id}/media` : undefined} poster={clip?.thumbnail_url ?? undefined} hidden={!clip}
-          playsInline preload="auto" onClick={() => setPlaying(!playing)}
-          // A recording that cannot be played is passed over, not waited for.
-          onError={() => { if (playing && stop !== undefined) setTime(stop + 1); }}
-          onLoadedMetadata={(e) => {
-            const v = e.currentTarget;
-            if (v.videoWidth) setSize({ w: v.videoWidth, h: v.videoHeight });
-            v.currentTime = offset; setPosition(offset * 1000);
-            if (playing) start(v);
-          }} />
+        {/* Both always present: a phone only lets an element somebody started go on playing. */}
+        {([0, 1] as const).map((i) => {
+          const held = slot.held[i];
+          const shown = i === on;
+          return <video key={i} ref={(el) => { elements.current[i] = el; }} className={shown ? 'on' : 'next'} hidden={!shown || !clip}
+            src={held ? `/api/v1/assets/${held.asset_id}/media` : undefined} poster={held?.thumbnail_url ?? undefined}
+            playsInline preload={shown || playing ? 'auto' : 'metadata'} onClick={toggle}
+            // A recording that cannot be played is passed over, not waited for.
+            onError={() => { if (shown && playing && stop !== undefined) setTime(stop + 1); }}
+            onLoadedMetadata={(e) => {
+              const v = e.currentTarget;
+              if (!shown) { v.currentTime = waitAt; return; }
+              if (v.videoWidth) setSize({ w: v.videoWidth, h: v.videoHeight });
+              v.currentTime = offset; setPosition(offset * 1000);
+              if (playing) start(v);
+            }} />;
+        })}
         {clip && <Overlay tracks={tracks} now={position} size={size} names={names} />}
         {!clip && <p className="empty-stage">{who ? t('day.notSeen', { name: followed?.name ?? '' }) : t('day.nothing')}</p>}
         {(followed || clip) && <p className="badge">
@@ -182,7 +210,7 @@ function Viewer({ day, entities, who, setWho }: { day: Day; entities: Entity[]; 
       <div className="row controls">
         <button type="button" onClick={() => jump(-1, 'clip')} aria-label={t('day.prevClip')} title={t('day.prevClip')}>⏮</button>
         <button type="button" onClick={() => jump(-1, 'appearance')}>◀ {t('day.appearance')}</button>
-        <button type="button" className="primary" onClick={() => setPlaying(!playing)}>{playing ? t('day.pause') : t('day.play')}</button>
+        <button type="button" className="primary" onClick={toggle}>{playing ? t('day.pause') : t('day.play')}</button>
         <button type="button" onClick={() => jump(1, 'appearance')}>{t('day.appearance')} ▶</button>
         <button type="button" onClick={() => jump(1, 'clip')} aria-label={t('day.nextClip')} title={t('day.nextClip')}>⏭</button>
         <button type="button" onClick={toggleFull} aria-pressed={full}>{full ? t('day.exitFull') : t('day.full')}</button>

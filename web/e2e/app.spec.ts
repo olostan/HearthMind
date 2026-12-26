@@ -197,7 +197,7 @@ test('clips: a day on one timeline, following one person across cameras', async 
   await login(page, '/clips');
   await page.getByRole('button', { name: 'Alex' }).click();
   await expect(page.getByText('Following Alex')).toBeVisible();
-  await expect(page.locator('.viewer video')).toBeVisible();
+  await expect(page.locator('.viewer video.on')).toBeVisible();
   await page.getByText(/^All clips/).click();
   await expect(page.locator('.day-list a').first()).toBeVisible();
   await noOverflow(page);
