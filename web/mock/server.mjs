@@ -113,7 +113,7 @@ function api(req, res, url, body) {
       who: c.identities.filter((i) => i.entity_id).map((i) => ({ entity_id: i.entity_id, name: i.name, category: 'person', certainty: i.certainty, start_ms: 0, end_ms: 5000 })) })).sort((a, b) => a.at - b.at);
     const date = q.get('date') || new Date(clips.at(-1).at).toISOString().slice(0, 10);
     const from = Date.parse(`${date}T00:00:00Z`);
-    return send(200, { date, from, to: from + 86400000, cameras, clips: q.get('date') ? [] : clips, coverage: [] });
+    return send(200, { date, from, to: from + 86400000, cameras, clips: clips.filter((c) => c.at >= from && c.at < from + 86400000), coverage: [] });
   }
   if (p === '/timeline') {
     const q = url.searchParams;
