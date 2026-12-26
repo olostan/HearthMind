@@ -158,3 +158,7 @@ export interface RingCamera { ref: string; name: string; has_subscription: boole
 export interface Overview { clips: number; analysed: number; pending: number; failed: number; people: number; recognised: number; backup: boolean }
 export interface Check { id: string; code: string; status: 'ok' | 'warn' | 'fail' | 'info'; params?: Record<string, unknown>; fix?: string }
 export interface ModelRole { role: string; selected: string; options: { name: string; size_mb: number; installed: boolean }[] }
+export interface DayPresence { entity_id: string | null; name: string | null; category: string; certainty: string; start_ms: number; end_ms: number }
+export interface DayClip { asset_id: string; camera_id: string; at: number; duration_ms: number; thumbnail_url: string | null; who: DayPresence[] }
+export interface DayCoverage { camera_id: string; from: number; to: number; kind: string }
+export interface Day { date: string; from: number; to: number; cameras: { id: string; name: string }[]; clips: DayClip[]; coverage: DayCoverage[] }

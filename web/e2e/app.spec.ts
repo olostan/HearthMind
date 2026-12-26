@@ -192,3 +192,13 @@ test('the day is told as a story on request', async ({ page }) => {
   await expect(page.getByText('A quiet morning at home.')).toBeVisible();
   await expect(page.getByText('2 of 3 recordings are described.')).toBeVisible();
 });
+
+test('clips: a day on one timeline, following one person across cameras', async ({ page }) => {
+  await login(page, '/clips');
+  await page.getByRole('button', { name: 'Alex' }).click();
+  await expect(page.getByText('Following Alex')).toBeVisible();
+  await expect(page.locator('.viewer video')).toBeVisible();
+  await page.getByText(/^All clips/).click();
+  await expect(page.locator('.day-list a').first()).toBeVisible();
+  await noOverflow(page);
+});

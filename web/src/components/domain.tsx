@@ -53,7 +53,7 @@ export interface Seek { ms: number; n: number }
 const NAMES_KEY = 'hm.boxes';
 
 /** Outlines and names over the video, in the video's own pixels. */
-function Overlay({ tracks, chosen, now, size, names }: { tracks: Track[]; chosen?: Box[] | null; now: number; size: { w: number; h: number }; names: boolean }) {
+export function Overlay({ tracks, chosen, now, size, names }: { tracks: Track[]; chosen?: Box[] | null; now: number; size: { w: number; h: number }; names: boolean }) {
   const category = useCategory();
   const marks = names ? tracks.filter((tr) => ['person', 'cat', 'dog'].includes(tr.category)).flatMap((tr) => {
     const box = boxAt(tr.boxes, now);

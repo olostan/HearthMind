@@ -148,6 +148,7 @@ Lists are `{"items":[…],"next_cursor":null|"…"}`. Roles: `admin`, `adult`; (
 | `POST /entities` | `{kind:"person"\|"pet"\|"visitor",name,aliases:[…]}` → Entity |
 | `GET /entities/{id}` | Entity plus `{sightings:[{asset_id,start,camera_name,confidence,certainty}]}` |
 | `POST /entities/{id}/forget` (A) | 202 |
+| `GET /day?date=` | one home-time day: `{date,from,to,cameras,clips:[{asset_id,camera_id,at,duration_ms,thumbnail_url,who}],coverage}`; times are epoch ms, `who` times are within the clip |
 | `GET /review/doubts` | `{items:[ReviewItem + labelled]}`: confirmed sightings worth a second look |
 | `GET /review` | `{items:[{track_id,asset_id,category,start,camera_name,candidates:[IdentityRef]}],automatic}`; `?named=auto` lists the `automatic` ones |
 | `POST /corrections` | `{type:"identity"\|"category"\|"reject_identity",track_id,entity_id:null\|uuid,category?,expected_revision?}` → `{id}` |

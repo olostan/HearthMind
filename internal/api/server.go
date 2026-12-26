@@ -323,6 +323,9 @@ func (s *Server) Handler() http.Handler {
 		return list(c.Topology(ctx(r)))
 	})
 
+	h("GET /api/v1/day", func(_ http.ResponseWriter, r *http.Request, _ session) (any, error) {
+		return c.Day(ctx(r), r.URL.Query().Get("date"))
+	})
 	h("GET /api/v1/timeline", func(_ http.ResponseWriter, r *http.Request, _ session) (any, error) {
 		q := r.URL.Query()
 		from, err := parseTime(q.Get("from"))

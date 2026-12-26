@@ -106,6 +106,15 @@ function api(req, res, url, body) {
     if (role !== 'admin') return fail(403, 'forbidden', 'admin only');
     const c = db.cameras.find((x) => x.id === m[1]); Object.assign(c, body); return send(200, c);
   }
+  if (p === '/day') {
+    const q = url.searchParams;
+    const cameras = [...new Map(db.clips.map((c) => [c.camera_id, { id: c.camera_id, name: c.camera_name }])).values()];
+    const clips = db.clips.map((c) => ({ asset_id: c.asset_id, camera_id: c.camera_id, at: Date.parse(c.start), duration_ms: c.duration_ms ?? 10000, thumbnail_url: c.thumbnail_url ?? null,
+      who: c.identities.filter((i) => i.entity_id).map((i) => ({ entity_id: i.entity_id, name: i.name, category: 'person', certainty: i.certainty, start_ms: 0, end_ms: 5000 })) })).sort((a, b) => a.at - b.at);
+    const date = q.get('date') || new Date(clips.at(-1).at).toISOString().slice(0, 10);
+    const from = Date.parse(`${date}T00:00:00Z`);
+    return send(200, { date, from, to: from + 86400000, cameras, clips: q.get('date') ? [] : clips, coverage: [] });
+  }
   if (p === '/timeline') {
     const q = url.searchParams;
     const items = db.clips.filter((c) => (!q.get('camera') || c.camera_id === q.get('camera')) && (!q.get('category') || c.categories.includes(q.get('category'))));

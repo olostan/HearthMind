@@ -1,82 +1,252 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
 import { api, query } from '../api/client';
-import type { Camera, Clip, Entity, List, Overview, Timeline } from '../api/types';
-import { Identity, useCategory } from '../components/domain';
-import { Field, Loaded, Page } from '../components/ui';
+import type { ClipDetail, Day, DayClip, Entity, List, Overview } from '../api/types';
+import { Overlay, useCategory } from '../components/domain';
+import { MAX_SPAN, Strip, SUBJECTS } from '../components/strip';
+import { Loaded, Page } from '../components/ui';
 import { useI18n } from '../i18n';
-import { offset } from '../lib/format';
-
-/** Everything recorded, newest first: the timeline shows only the past week. */
-const SINCE = '2000-01-01T00:00:00Z';
+import { at, segments, step } from '../lib/day';
 
 function Status() {
   const { t } = useI18n();
   const q = useQuery({ queryKey: ['overview'], queryFn: () => api<Overview>('/overview'), refetchInterval: 15_000 });
   const o = q.data;
   if (!o) return null;
-  return <p role="status" className="notice">
+  return <p role="status" className="muted">
     {t('clips.status', { clips: o.clips, analysed: o.analysed, recognised: o.recognised })}
     {o.pending > 0 && ` ${t('clips.working', { n: o.pending })}`}
     {o.failed > 0 && <> <Link to="/check">{t('clips.failed', { n: o.failed })}</Link></>}
   </p>;
 }
 
-function Tile({ clip }: { clip: Clip }) {
-  const { t, dateTime } = useI18n();
+const ZOOMS = [['day.zoomDay', MAX_SPAN], ['day.zoom3h', 10_800_000], ['day.zoom1h', 3_600_000], ['day.zoom10m', 600_000], ['day.zoom2m', 120_000]] as const;
+
+function Viewer({ day, entities, who, setWho }: { day: Day; entities: Entity[]; who: string; setWho: (id: string) => void }) {
+  const { t, lang } = useI18n();
   const category = useCategory();
-  const named = clip.identities.filter((i) => i.name && i.certainty !== 'unknown');
-  return <Link className="tile" to={`/clips/${clip.asset_id}`}>
-    {clip.thumbnail_url
-      ? <img src={clip.thumbnail_url} alt="" width="320" height="180" loading="lazy" />
-      : <span className="thumb-missing" aria-hidden="true" />}
-    <span className="tile-text">
-      <strong>{dateTime(clip.start)}</strong>
-      <span className="muted">{clip.camera_name}{clip.duration_ms != null ? ` · ${offset(clip.duration_ms)}` : ''}</span>
-      <span className="chips">
-        {named.map((i, n) => <Identity key={n} id={i} />)}
-        {clip.categories.map((c) => <span key={c} className="chip">{category(c)}</span>)}
-        {clip.analysis !== 'done' && <span className="chip muted">{t(`analysis.${clip.analysis}`)}</span>}
-      </span>
-    </span>
-  </Link>;
+  const list = useMemo(() => segments(day.clips, who), [day, who]);
+  const [time, setTime] = useState(() => segments(day.clips, who).at(-1)?.from ?? day.from + 43_200_000);
+  const [span, setSpan] = useState(3_600_000);
+  const [camera, setCamera] = useState('');
+  const [playing, setPlaying] = useState(false);
+  const [full, setFull] = useState(false);
+  const [names, setNames] = useState(() => localStorage.getItem('hm.boxes') !== 'off');
+  const [position, setPosition] = useState(0);
+  const [size, setSize] = useState({ w: 16, h: 9 });
+  const video = useRef<HTMLVideoElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+
+  const current = at(list, time, camera);
+  const clip = current?.clip;
+  const others = [...new Set(day.clips.filter((c) => c !== clip && c.at <= time && time < c.at + c.duration_ms).map((c) => c.camera_id))];
+  const nameOf = useCallback((id: string) => day.cameras.find((c) => c.id === id)?.name ?? '', [day]);
+  const colour = useCallback((entity: string | null) => {
+    const i = entities.findIndex((e) => e.id === entity);
+    return i < 0 ? '#8a96a8' : SUBJECTS[i % SUBJECTS.length]!;
+  }, [entities]);
+  const clock = useCallback((ms: number, seconds: boolean) => new Intl.DateTimeFormat(lang === 'uk' ? 'uk-UA' : 'en-GB',
+    { hour: '2-digit', minute: '2-digit', second: seconds ? '2-digit' : undefined, hourCycle: 'h23' }).format(ms), [lang]);
+
+  const detail = useQuery({ queryKey: ['asset', clip?.asset_id], queryFn: () => api<ClipDetail>(`/assets/${clip!.asset_id}`), enabled: Boolean(clip), placeholderData: keepPreviousData });
+  const tracks = detail.data && detail.data.asset_id === clip?.asset_id ? detail.data.tracks ?? [] : [];
+
+  // Only a refusal stops playback; changing the source also rejects the promise.
+  const start = useCallback((v: HTMLVideoElement) => {
+    void v.play()?.catch((e: Error) => { if (e.name === 'NotAllowedError') setPlaying(false); });
+  }, []);
+
+  // Following somebody who is not on screen goes to their next time, or their last.
+  useEffect(() => {
+    if (!who || at(list, time, camera)) return;
+    const target = list.find((s) => s.from >= time) ?? list.at(-1);
+    if (target) { setCamera(target.clip.camera_id); setTime(target.from + 1); }
+    // Only when the choice of person changes, not as the playhead moves.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [who, list]);
+
+  // Moving by hand: the clip under the playhead shows that very frame.
+  const go = useCallback((next: number, on?: string) => {
+    const bounded = Math.min(day.to - 1, Math.max(day.from, next));
+    if (on !== undefined) setCamera(on);
+    setTime(bounded);
+  }, [day]);
+  const offset = clip ? Math.max(0, time - clip.at) / 1000 : 0;
+  useEffect(() => {
+    const v = video.current;
+    if (!v || !clip || v.readyState < 1) return;
+    if (Math.abs(v.currentTime - offset) > (playing ? 1.5 : 0.05)) v.currentTime = offset;
+    setPosition(v.currentTime * 1000);
+  }, [clip, offset, playing]);
+  useEffect(() => {
+    const v = video.current;
+    if (!v) return;
+    if (playing && clip) start(v);
+    else v.pause();
+  }, [playing, clip, start]);
+
+  // Playback: the video sets the time, and past the end of a segment the next
+  // one follows, on whichever camera it is.
+  const stop = current?.to;
+  useEffect(() => {
+    if (!playing) return;
+    let frame = requestAnimationFrame(function tick() {
+      const v = video.current;
+      const next = () => {
+        const after = list.find((s) => s.from >= (stop ?? time) - 250 && s !== current) ?? list.find((s) => s.from > time);
+        const also = stop !== undefined ? list.find((s) => s !== current && s.from <= stop && s.to > stop + 500) : undefined;
+        const target = also ? stop! : after?.from;
+        if (target === undefined) { setPlaying(false); return; }
+        setCamera((also ?? after)!.clip.camera_id);
+        setTime(target);
+      };
+      if (!clip) { next(); return; }
+      // Right after a switch the element may still hold the previous clip.
+      if (v && v.readyState >= 2 && !v.seeking && v.currentSrc.includes(clip.asset_id)) {
+        const now = clip.at + v.currentTime * 1000;
+        setPosition(v.currentTime * 1000);
+        if (v.ended || now >= stop!) { next(); return; }
+        setTime(now);
+      }
+      frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [playing, list, current, clip, stop, time]);
+
+  const jump = useCallback((direction: 1 | -1, kind: 'clip' | 'appearance') => {
+    const starts = kind === 'clip'
+      ? list.map((s) => s.clip.at)
+      : day.clips.flatMap((c) => c.who.filter((p) => !who || p.entity_id === who).map((p) => c.at + p.start_ms));
+    const next = step(starts, time, direction);
+    // Land just inside, so that the clip is the one under the playhead.
+    if (next !== undefined) go(next + 1, '');
+  }, [day, list, who, time, go]);
+
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.metaKey || e.ctrlKey || e.altKey) return;
+      // Up and down stay with the page; Shift steps by clip.
+      if (e.key === 'ArrowLeft') jump(-1, e.shiftKey ? 'clip' : 'appearance');
+      else if (e.key === 'ArrowRight') jump(1, e.shiftKey ? 'clip' : 'appearance');
+      else if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) setPlaying((p) => !p);
+      else if (e.key === 'Escape') setFull(false);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', keys);
+    return () => window.removeEventListener('keydown', keys);
+  }, [jump]);
+  useEffect(() => {
+    const left = () => { if (!document.fullscreenElement) setFull(false); };
+    document.addEventListener('fullscreenchange', left);
+    return () => document.removeEventListener('fullscreenchange', left);
+  }, []);
+  // Phones without element full screen still get the whole window.
+  const toggleFull = () => {
+    if (full) { if (document.fullscreenElement) void document.exitFullscreen(); }
+    else void root.current?.requestFullscreen?.().catch(() => {});
+    setFull(!full);
+  };
+
+  const followed = entities.find((e) => e.id === who);
+  const present = clip ? [...new Set(clip.who.map((p) => p.name ?? category(p.category)))] : [];
+  return <>
+    <div className="row day-people" role="group" aria-label={t('day.follow')}>
+      <button type="button" aria-pressed={!who} onClick={() => setWho('')}>{t('day.everyone')}</button>
+      {entities.map((e) => <button key={e.id} type="button" aria-pressed={who === e.id} onClick={() => setWho(e.id)}>
+        <span className="dot" style={{ background: colour(e.id) }} />{e.name}</button>)}
+    </div>
+    <div ref={root} className={full ? 'viewer full' : 'viewer'}>
+      <div className="stage">
+        {/* Always present: a phone only lets an element somebody started go on playing. */}
+        <video ref={video} src={clip ? `/api/v1/assets/${clip.asset_id}/media` : undefined} poster={clip?.thumbnail_url ?? undefined} hidden={!clip}
+          playsInline preload="auto" onClick={() => setPlaying(!playing)}
+          // A recording that cannot be played is passed over, not waited for.
+          onError={() => { if (playing && stop !== undefined) setTime(stop + 1); }}
+          onLoadedMetadata={(e) => {
+            const v = e.currentTarget;
+            if (v.videoWidth) setSize({ w: v.videoWidth, h: v.videoHeight });
+            v.currentTime = offset; setPosition(offset * 1000);
+            if (playing) start(v);
+          }} />
+        {clip && <Overlay tracks={tracks} now={position} size={size} names={names} />}
+        {!clip && <p className="empty-stage">{who ? t('day.notSeen', { name: followed?.name ?? '' }) : t('day.nothing')}</p>}
+        {(followed || clip) && <p className="badge">
+          {followed && <strong><span className="dot" style={{ background: colour(who) }} />{t('day.following', { name: followed.name })} · </strong>}
+          {clip ? `${nameOf(clip.camera_id)} · ${clock(time, true)}` : clock(time, true)}
+        </p>}
+      </div>
+      {others.length > 0 && !who && <div className="row also">{t('day.also')}
+        {others.map((id) => <button key={id} type="button" onClick={() => setCamera(id)}>{nameOf(id)}</button>)}</div>}
+      <div className="row controls">
+        <button type="button" onClick={() => jump(-1, 'clip')} aria-label={t('day.prevClip')} title={t('day.prevClip')}>⏮</button>
+        <button type="button" onClick={() => jump(-1, 'appearance')}>◀ {t('day.appearance')}</button>
+        <button type="button" className="primary" onClick={() => setPlaying(!playing)}>{playing ? t('day.pause') : t('day.play')}</button>
+        <button type="button" onClick={() => jump(1, 'appearance')}>{t('day.appearance')} ▶</button>
+        <button type="button" onClick={() => jump(1, 'clip')} aria-label={t('day.nextClip')} title={t('day.nextClip')}>⏭</button>
+        <button type="button" onClick={toggleFull} aria-pressed={full}>{full ? t('day.exitFull') : t('day.full')}</button>
+      </div>
+      <Strip day={day} time={time} span={span} who={who} compact={full} label={t('day.timeline')} colour={colour} clock={clock} onTime={go} onSpan={setSpan} />
+      <div className="row zooms" role="group" aria-label={t('day.zoom')}>
+        {ZOOMS.map(([key, value]) => <button key={key} type="button" aria-pressed={span === value} onClick={() => setSpan(value)}>{t(key)}</button>)}
+      </div>
+    </div>
+    <p className="legend muted">
+      <span className="key k-clip" />{t('day.legendClip')} <span className="key k-quiet" />{t('day.legendQuiet')}
+      <span className="key k-gap" />{t('day.legendGap')} <span className="key k-off" />{t('day.legendOff')}
+      <span className="key k-unknown" />{t('day.legendUnknown')}
+    </p>
+    {clip && <p>
+      {present.join(', ')}{present.length > 0 && ' · '}
+      <Link to={`/clips/${clip.asset_id}?t=${Math.round(offset * 1000)}`}>{t('day.open')}</Link>
+    </p>}
+    <label className="check"><input type="checkbox" checked={names}
+      onChange={() => { localStorage.setItem('hm.boxes', names ? 'off' : 'on'); setNames(!names); }} /><span>{t('clip.showNames')}</span></label>
+    <ClipList list={list.map((s) => s.clip)} nameOf={nameOf} clock={clock} />
+  </>;
+}
+
+function ClipList({ list, nameOf, clock }: { list: DayClip[]; nameOf: (id: string) => string; clock: (ms: number, seconds: boolean) => string }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const clips = [...new Set(list)];
+  return <details onToggle={(e) => setOpen(e.currentTarget.open)}>
+    <summary>{t('day.list', { n: clips.length })}</summary>
+    {open && <ul className="plain day-list">{clips.map((c) => <li key={c.asset_id}>
+      <Link to={`/clips/${c.asset_id}`}>{clock(c.at, true)} · {nameOf(c.camera_id)}
+        {c.who.some((p) => p.name) && ` · ${[...new Set(c.who.flatMap((p) => p.name ?? []))].join(', ')}`}</Link>
+    </li>)}</ul>}
+  </details>;
 }
 
 export function ClipsPage() {
   const { t } = useI18n();
   const [params, setParams] = useSearchParams();
-  const camera = params.get('camera') ?? '', entity = params.get('entity') ?? '';
-  const cameras = useQuery({ queryKey: ['cameras'], queryFn: () => api<List<Camera>>('/cameras') });
+  const date = params.get('date') ?? '', who = params.get('entity') ?? '';
   const entities = useQuery({ queryKey: ['entities'], queryFn: () => api<List<Entity>>('/entities') });
-  const q = useInfiniteQuery({
-    queryKey: ['timeline', 'clips', camera, entity],
-    queryFn: ({ pageParam }) => api<Timeline>(`/timeline${query({ from: SINCE, camera, entity, cursor: pageParam, limit: 48 })}`),
-    initialPageParam: '',
-    getNextPageParam: (p) => p.next_cursor ?? undefined,
-    refetchInterval: 30_000,
-  });
-  const clips = q.data?.pages.flatMap((p) => p.items) ?? [];
+  const q = useQuery({ queryKey: ['timeline', 'day', date], queryFn: () => api<Day>(`/day${query({ date })}`), refetchInterval: 60_000 });
   const set = (key: string, value: string) => {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value); else next.delete(key);
     setParams(next, { replace: true });
   };
+  const shift = (days: number) => {
+    const d = new Date(`${q.data!.date}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + days);
+    set('date', d.toISOString().slice(0, 10));
+  };
   return <Page title={t('nav.clips')}>
     <Status />
-    <div className="row end">
-      <Field label={t('timeline.camera')}><select value={camera} onChange={(e) => set('camera', e.target.value)}>
-        <option value="">{t('common.all')}</option>
-        {cameras.data?.items.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-      </select></Field>
-      <Field label={t('timeline.who')}><select value={entity} onChange={(e) => set('entity', e.target.value)}>
-        <option value="">{t('common.all')}</option>
-        {entities.data?.items.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-      </select></Field>
-    </div>
-    {q.data === undefined
-      ? <Loaded q={q as never}>{() => null}</Loaded>
-      : clips.length === 0 ? <p>{t('clips.empty')} <Link to="/setup">{t('nav.setup')}</Link></p>
-        : <ul className="tiles">{clips.map((c) => <li key={c.asset_id}><Tile clip={c} /></li>)}</ul>}
-    {q.hasNextPage && <button type="button" disabled={q.isFetchingNextPage} onClick={() => q.fetchNextPage()}>{t('common.loadMore')}</button>}
+    {q.data && <div className="row day-date">
+      <button type="button" onClick={() => shift(-1)} aria-label={t('day.prevDay')}>‹</button>
+      <input type="date" aria-label={t('day.date')} value={q.data.date} onChange={(e) => e.target.value && set('date', e.target.value)} />
+      <button type="button" onClick={() => shift(1)} aria-label={t('day.nextDay')}>›</button>
+    </div>}
+    <Loaded q={q}>{(day) => <>
+      {day.clips.length === 0 && <p>{t('day.empty')} <Link to="/setup">{t('nav.setup')}</Link></p>}
+      {/* A new day starts at its latest moment. */}
+      <Viewer key={day.date} day={day} entities={entities.data?.items ?? []} who={who} setWho={(id) => set('entity', id)} />
+    </>}</Loaded>
   </Page>;
 }
