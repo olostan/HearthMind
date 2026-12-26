@@ -102,3 +102,15 @@ export function boxAt<T extends Sampled>(boxes: T[], ms: number, tolerance = 400
   for (const side of SIDES) if (a[side] !== undefined) out[side] = calm(before, side) * (1 - part) + calm(after, side) * part;
   return out;
 }
+
+const HOLD = 400, FADE = 1000;
+
+/** The box to draw: once the object is lost, its last box fades away rather than blinking out. */
+export function fading<T extends Sampled>(boxes: T[], ms: number): { box: T; opacity: number } | null {
+  const seen = boxAt(boxes, ms);
+  if (seen) return { box: seen, opacity: 1 };
+  let last: T | null = null;
+  for (const b of boxes) if (b.t_ms <= ms && (!last || b.t_ms > last.t_ms)) last = b;
+  const opacity = last ? 1 - (ms - last.t_ms - HOLD) / FADE : 0;
+  return last && opacity > 0 ? { box: last, opacity } : null;
+}

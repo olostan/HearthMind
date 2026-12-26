@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { api } from '../api/client';
 import type { Box, Clip, ClipDetail, CoverageSummary, Evidence, IdentityRef, Statement, Track } from '../api/types';
 import { useI18n, type Key } from '../i18n';
-import { boxAt, offset, percent } from '../lib/format';
+import { boxAt, fading, offset, percent } from '../lib/format';
 import { Loaded, Modal } from './ui';
 import { single } from '../lib/zoom';
 
@@ -57,12 +57,13 @@ const NAMES_KEY = 'hm.boxes';
 export function Overlay({ tracks, chosen, now, size, names }: { tracks: Track[]; chosen?: Box[] | null; now: number; size: { w: number; h: number }; names: boolean }) {
   const category = useCategory();
   const found = names ? tracks.filter((tr) => ['person', 'cat', 'dog'].includes(tr.category)).flatMap((tr) => {
-    const box = boxAt(tr.boxes, now);
+    const drawn = fading(tr.boxes, now);
     const who = tr.identities[0];
     const label = !who?.name || who.certainty === 'unknown' ? category(tr.category) : who.certainty === 'possible' ? `${who.name}?` : who.name;
-    return box ? [{ id: tr.id, box, label, who: who?.certainty === 'unknown' ? null : who?.entity_id ?? null }] : [];
+    return drawn ? [{ id: tr.id, ...drawn, label, who: who?.certainty === 'unknown' ? null : who?.entity_id ?? null }] : [];
   }) : [];
-  const marks = single(found, now);
+  // Somebody who is in plain sight needs no ghost of where they were.
+  const marks = single(found.filter((m) => m.opacity === 1 || !m.who || !found.some((o) => o.who === m.who && o.opacity === 1)), now);
   const picked = chosen ? boxAt(chosen, now) : null;
   if (!marks.length && !picked) return null;
   const text = size.h * 0.045;
@@ -71,7 +72,7 @@ export function Overlay({ tracks, chosen, now, size, names }: { tracks: Track[];
       const x = m.box.x * size.w, y = m.box.y * size.h;
       // Above the box, or inside it at the top edge of the picture.
       const base = y > text * 1.3 ? y - text * 0.35 : y + text;
-      return <g key={m.id}>
+      return <g key={m.id} opacity={m.opacity}>
         <rect className="subject" x={x} y={y} width={m.box.w * size.w} height={m.box.h * size.h} />
         <text x={x + text * 0.2} y={base} style={{ fontSize: `calc(${text}px / var(--zoom, 1))` }}>{m.label}</text>
       </g>;

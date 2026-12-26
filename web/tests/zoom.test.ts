@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Track } from '../src/api/types';
 import { locate, pick, subjectOf } from '../src/lib/follow';
-import { boxAt } from '../src/lib/format';
+import { boxAt, fading } from '../src/lib/format';
 import { clampView, content, frame, pictureAt, single, steady, viewOf, zoomAt } from '../src/lib/zoom';
 
 const stage = { w: 400, h: 400 }, c = content(stage, { w: 1600, h: 900 });
@@ -59,5 +59,15 @@ describe('boxes between samples', () => {
     expect(boxAt([box(0, 0.1), box(1000, 0.3)], 500)?.x).toBeCloseTo(0.2);
     expect(boxAt([box(0, 0.1), box(3000, 0.3)], 1500)).toBeNull();
     expect(boxAt([box(0, 0.1), box(3000, 0.3)], 300)?.x).toBe(0.1);
+  });
+});
+
+describe('a lost box', () => {
+  const boxes = [{ t_ms: 1000, x: 0.1, y: 0, w: 0.1, h: 0.2 }];
+  it('stays, fades, then goes; never appears before it was seen', () => {
+    expect(fading(boxes, 1300)?.opacity).toBe(1);
+    expect(fading(boxes, 1900)?.opacity).toBeCloseTo(0.5);
+    expect(fading(boxes, 2500)).toBeNull();
+    expect(fading(boxes, 100)).toBeNull();
   });
 });
