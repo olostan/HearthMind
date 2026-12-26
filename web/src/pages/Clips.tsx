@@ -102,12 +102,25 @@ function Viewer({ day, entities, who, setWho, start: linked, remember }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [who, list]);
 
-  // Moving by hand: the clip under the playhead shows that very frame.
+  // Moving by hand: the clip under the playhead shows that very frame. Playback
+  // waits while a finger is on the timeline, and left where nothing was recorded
+  // it stops there instead of skipping ahead.
+  const [held, setHeld] = useState(false);
+  const holding = useRef(false), aimed = useRef(time);
+  const settle = useCallback(() => { if (!at(list, aimed.current, '')) setPlaying(false); }, [list]);
+  const hold = useCallback((down: boolean) => {
+    if (down) aimed.current = time;
+    holding.current = down;
+    setHeld(down);
+    if (!down) settle();
+  }, [time, settle]);
   const go = useCallback((next: number, on?: string) => {
     const bounded = Math.min(day.to - 1, Math.max(day.from, next));
+    aimed.current = bounded;
+    if (!holding.current) settle();
     if (on !== undefined) setCamera(on);
     setTime(bounded);
-  }, [day]);
+  }, [day, settle]);
   const offset = clip ? Math.max(0, time - clip.at) / 1000 : 0;
 
   // What playback will most likely show next. Two video elements take turns:
@@ -135,21 +148,21 @@ function Viewer({ day, entities, who, setWho, start: linked, remember }: {
     const v = video();
     if (!v || !clip || v.readyState < 1) return;
     if (v.videoWidth) setSize({ w: v.videoWidth, h: v.videoHeight });
-    if (Math.abs(v.currentTime - offset) > (playing ? 1.5 : 0.05)) v.currentTime = offset;
+    if (Math.abs(v.currentTime - offset) > (playing && !held ? 1.5 : 0.05)) v.currentTime = offset;
     setPosition(v.currentTime * 1000);
-  }, [clip, offset, playing, on]);
+  }, [clip, offset, playing, held, on]);
   useEffect(() => {
     const v = video();
     elements.current[on === 0 ? 1 : 0]?.pause();
     if (!v) return;
-    if (playing && clip) start(v);
+    if (playing && clip && !held) start(v);
     else v.pause();
-  }, [playing, clip, start, on]);
+  }, [playing, held, clip, start, on]);
 
   // Playback: the video sets the time, and past the end of a segment the next
   // one follows, on whichever camera it is.
   useEffect(() => {
-    if (!playing) return;
+    if (!playing || held) return;
     let frame = requestAnimationFrame(function tick() {
       const v = video();
       const next = () => {
@@ -171,7 +184,7 @@ function Viewer({ day, entities, who, setWho, start: linked, remember }: {
       frame = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(frame);
-  }, [playing, list, current, clip, stop, time, on]);
+  }, [playing, held, list, current, clip, stop, time, on]);
 
   const zoom = useZoom({
     asset: clip?.asset_id, tracks, video: size,
@@ -269,7 +282,7 @@ function Viewer({ day, entities, who, setWho, start: linked, remember }: {
           <button type="button" onClick={() => jump(1, 'clip')} aria-label={t('day.nextClip')} title={t('day.nextClip')}><Icon name="nextClip" /></button>
           <button type="button" onClick={toggleFull} aria-label={full ? t('day.exitFull') : t('day.full')} title={full ? t('day.exitFull') : t('day.full')}><Icon name={full ? 'close' : 'full'} /></button>
         </div>
-        <Strip day={day} time={time} span={span} who={who} compact={full} label={t('day.timeline')} colour={colour} clock={clock} onTime={go} onSpan={setSpan} />
+        <Strip day={day} time={time} span={span} who={who} compact={full} label={t('day.timeline')} colour={colour} clock={clock} onTime={go} onSpan={setSpan} onHold={hold} />
         <div className="chips zooms" role="group" aria-label={t('day.zoom')}>
           {ZOOMS.map(([key, value]) => <button key={key} type="button" aria-pressed={span === value} onClick={() => setSpan(value)}>{t(key)}</button>)}
           <button type="button" onClick={share}>{copied ? t('day.copied') : t('day.share')}</button>

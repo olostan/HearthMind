@@ -13,9 +13,11 @@ interface Props {
   day: Day; time: number; span: number; who: string; compact: boolean; label: string;
   colour: (entity: string | null) => string; clock: (ms: number, seconds: boolean) => string;
   onTime: (time: number, camera?: string) => void; onSpan: (span: number) => void;
+  /** A finger is on the timeline, or has left it. */
+  onHold: (held: boolean) => void;
 }
 
-export function Strip({ day, time, span, who, compact, label, colour, clock, onTime, onSpan }: Props) {
+export function Strip({ day, time, span, who, compact, label, colour, clock, onTime, onSpan, onHold }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   const images = useRef(new Map<string, HTMLImageElement>());
   const [loaded, setLoaded] = useState(0);
@@ -144,6 +146,7 @@ export function Strip({ day, time, span, who, compact, label, colour, clock, onT
       e.currentTarget.setPointerCapture(e.pointerId);
       pointers.current.set(e.pointerId, e.clientX);
       gesture.current.moved = 0;
+      onHold(true);
       const [a, b] = [...pointers.current.values()];
       if (b !== undefined) gesture.current.pinch = Math.abs(a! - b) * span;
     }}
@@ -164,6 +167,7 @@ export function Strip({ day, time, span, who, compact, label, colour, clock, onT
         onTime(time + ((e.clientX - box.left) / box.width - 0.5) * span, camera?.id);
       }
       pointers.current.delete(e.pointerId);
+      if (!pointers.current.size) onHold(false);
     }}
-    onPointerCancel={(e) => pointers.current.delete(e.pointerId)} />;
+    onPointerCancel={(e) => { pointers.current.delete(e.pointerId); if (!pointers.current.size) onHold(false); }} />;
 }
