@@ -28,6 +28,9 @@ const ZOOMS = [['day.zoomDay', MAX_SPAN], ['day.zoom3h', 10_800_000], ['day.zoom
 /** The moment on screen, as the address keeps it: a camera and a whole second. */
 interface Moment { at: number | null; camera: string }
 
+// Off while we find out whether the second player makes clips restart mid-way.
+const PRELOAD: boolean = false;
+
 function Viewer({ day, entities, who, setWho, start: linked, remember }: {
   day: Day; entities: Entity[]; who: string; setWho: (id: string) => void; start: Moment; remember: (date: string, at: number, camera: string) => void;
 }) {
@@ -123,7 +126,7 @@ function Viewer({ day, entities, who, setWho, start: linked, remember }: {
     if (slot.held[other()]?.asset_id === clip.asset_id) slot.on = other();
     else slot.held[slot.on] = clip;
   }
-  if (upcoming && upcoming.asset_id !== clip?.asset_id) slot.held[other()] = upcoming;
+  if (PRELOAD && upcoming && upcoming.asset_id !== clip?.asset_id) slot.held[other()] = upcoming;
   const on = slot.on;
   const video = () => elements.current[on];
   // A phone lets an element play later only if it was touched by a tap.
