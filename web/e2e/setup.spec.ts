@@ -33,5 +33,6 @@ test('the system check offers a fix and clips are browsable', async ({ page }) =
   await turbo.click(); // checked once the server has confirmed
   await expect(turbo).toBeChecked();
   await page.goto('/clips');
-  await expect(page.locator('.tile').first()).toBeVisible();
+  await page.getByText(/^All clips/).click();
+  await expect(page.locator('.day-list a').first()).toBeVisible();
 });
