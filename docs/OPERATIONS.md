@@ -239,3 +239,14 @@ is a proposal and is not stored; tap a picture to leave it out before naming.
 Update `processors.identify.model_rev`, restart, and identify existing clips
 again from the Operations page. When those jobs have finished, run
 `hearthd rematch` once, so that early results are compared against all labels.
+
+## Leaving the GPUs to something else
+
+`hearthd pause` holds video descriptions and daily stories for 24 hours;
+`hearthd pause 3h` for another length. `hearthd resume` ends it early. No restart
+is needed. Recordings are still collected, detection, recognition and transcripts
+carry on, and queued descriptions wait.
+
+A description already being written finishes first. Questions you ask in the app
+still use the model, and a model server may keep a loaded model in GPU memory.
+This is not the privacy pause, which stops analysis and cancels queued work.

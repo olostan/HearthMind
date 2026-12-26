@@ -171,6 +171,25 @@ func run(ctx context.Context, cfgPath string, args []string) error {
 			return err
 		}
 		return os.WriteFile(args[1], append(b, '\n'), 0o600)
+	case args[0] == "pause" && len(args) <= 2:
+		d := 24 * time.Hour
+		if len(args) == 2 {
+			if d, err = time.ParseDuration(args[1]); err != nil {
+				return fmt.Errorf("how long, such as 3h or 90m: %w", err)
+			}
+		}
+		until, err := c.Hold(ctx, d)
+		if err == nil {
+			fmt.Printf("descriptions and daily stories are paused until %s; everything else carries on.\n"+
+				"Work already running finishes first. Run `hearthd resume` to continue sooner.\n", until.In(c.Loc).Format("Mon 2 Jan 15:04"))
+		}
+		return err
+	case args[0] == "resume":
+		err := c.Unhold(ctx)
+		if err == nil {
+			fmt.Println("descriptions resumed")
+		}
+		return err
 	case args[0] == "rematch":
 		return c.Rematch(ctx)
 	case args[0] == "doctor":

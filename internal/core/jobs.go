@@ -110,11 +110,19 @@ func (c *Core) Claim(ctx context.Context, worker string, caps []Capability) (*Jo
 		if err != nil {
 			return err
 		}
+		held, err := c.HeldUntil(ctx, t)
+		if err != nil {
+			return err
+		}
 		// A worker offers several processors: the most urgent is served first,
 		// so that a clip is recognised before the next one is looked at.
 		ordered := slices.Clone(caps)
 		slices.SortStableFunc(ordered, func(a, b Capability) int { return priorities[b.Name] - priorities[a.Name] })
 		for _, cp := range ordered {
+			// Held descriptions stay queued; everything else carries on.
+			if cp.Name == "describe" && !held.IsZero() {
+				continue
+			}
 			// Deny before dispatch: the current policy is checked, not the one
 			// that existed when the job was created.
 			var j Job

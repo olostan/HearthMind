@@ -212,6 +212,9 @@ func (c *Core) StoryOne(ctx context.Context) (bool, error) {
 	if preset == "" {
 		preset = c.Cfg.ModelServer.Chat
 	}
+	if held, err := c.HeldUntil(ctx, c.DB.Read); err != nil || !held.IsZero() {
+		return false, err
+	}
 	if c.Gateway.Ready(ctx, preset, false) != nil {
 		return false, nil
 	}
