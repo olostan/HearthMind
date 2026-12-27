@@ -27,6 +27,7 @@ uv run pytest && uv run ruff check .
 | `HM_COORDINATOR_OWNER` | `hearthmind` | label shown to other tenants |
 | `HM_GPU_RESOURCE` | `gpu1` | resource to lease when `HM_DEVICE=cuda` |
 | `HM_GPU_WAIT_S` / `HM_MAX_HOLD_S` | 60 / 300 | queue wait; batch budget (not preemptive) |
+| `HM_GPU_BATCH_S` | 0 | start GPU batches at most this often, so models load less; results wait up to this long |
 | `HM_JOB_TIMEOUT_S` | 1800 | child killed after this |
 | `HM_IDLE_S` | 5 | poll interval |
 | `HM_WORK_DIR` | system temp | per-job scratch (use a private tmpfs) |

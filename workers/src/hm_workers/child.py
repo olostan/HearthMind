@@ -25,6 +25,8 @@ def classify(exc: BaseException) -> tuple[str, str]:
         return "bad_input", str(exc)
     if isinstance(exc, ResourceError):
         return "resource", str(exc)
+    if "cannot be loaded" in str(exc):
+        return "resource", "a required system library is missing"
     if isinstance(exc, FileNotFoundError):
         return "resource", "required file or model is missing"
     if isinstance(exc, MemoryError) or "out of memory" in str(exc).lower() \

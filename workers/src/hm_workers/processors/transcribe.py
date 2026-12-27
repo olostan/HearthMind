@@ -4,6 +4,8 @@ sounds. The core creates this job only when audio is allowed."""
 from __future__ import annotations
 
 import math
+import ctypes
+import importlib.util
 import os
 from collections import Counter
 from pathlib import Path
@@ -41,12 +43,25 @@ def tagger() -> sounds.Tagger:
     return _tagger
 
 
+def load_cublas() -> None:
+    """The speech engine is built for CUDA 12's BLAS. A host that has moved to a newer
+    CUDA no longer provides it, so the copy shipped with the worker is loaded by path."""
+    spec = importlib.util.find_spec("nvidia")
+    for base in (spec.submodule_search_locations or []) if spec else []:
+        for name in ("libcublasLt.so.12", "libcublas.so.12"):
+            path = Path(base) / "cublas" / "lib" / name
+            if path.exists():
+                ctypes.CDLL(str(path), mode=ctypes.RTLD_GLOBAL)
+
+
 def whisper():
     global _model
     if _model is None:
         from faster_whisper import WhisperModel
 
         device = os.environ.get("HM_DEVICE", "cpu")
+        if device == "cuda":
+            load_cublas()
         _model = WhisperModel(
             str(models.path_of(models.selected("speech"))), device=device,
             compute_type="int8_float16" if device == "cuda" else "int8",

@@ -17,7 +17,8 @@ dependencies = [
 
 [project.optional-dependencies]
 # NVIDIA hosts only. It replaces the CPU wheel: see README.md "GPU".
-cuda = ["onnxruntime-gpu[cuda,cudnn]>=1.27"]
+# nvidia-cublas-cu12: the speech engine needs it; onnxruntime now brings CUDA 13.
+cuda = ["onnxruntime-gpu[cuda,cudnn]>=1.27", "nvidia-cublas-cu12>=12.4"]
 
 [project.scripts]
 hm-worker = "hm_workers.runner:main"

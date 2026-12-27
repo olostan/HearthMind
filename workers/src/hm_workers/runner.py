@@ -31,6 +31,7 @@ class Settings:
     gpu_resource: str = "gpu1"
     gpu_wait_s: float = 60
     max_hold_s: float = 300
+    gpu_batch_s: float = 0  # start GPU batches at most this often; 0: as jobs arrive
     job_timeout_s: float = 1800
     idle_s: float = 5
     work_dir: str | None = None
@@ -44,7 +45,7 @@ class Settings:
         if env.get("HM_PROCESSORS"):
             s.processors = tuple(p.strip() for p in env["HM_PROCESSORS"].split(",") if p.strip())
         s.gpu_resource = env.get("HM_GPU_RESOURCE", s.gpu_resource)
-        for name in ("gpu_wait_s", "max_hold_s", "job_timeout_s", "idle_s"):
+        for name in ("gpu_wait_s", "max_hold_s", "gpu_batch_s", "job_timeout_s", "idle_s"):
             setattr(s, name, float(env.get(f"HM_{name.upper()}", getattr(s, name))))
         s.work_dir = env.get("HM_WORK_DIR")
         return s
@@ -117,6 +118,7 @@ class Runner:
         self.stopping = threading.Event()
         self.unsafe = False
         self._cpu_executor = None
+        self._gpu_after = float("-inf")
         self._choice: dict[str, str] = {}
         self._asked = float("-inf")
         self._initial = {r: os.environ.get(f"HM_{r.upper()}_MODEL") for r in ("detector", "speech")}
@@ -134,7 +136,13 @@ class Runner:
         if self.unsafe:
             return False
         self._follow_models()
-        job = self.client.claim(self.capabilities)
+        offered = self.capabilities
+        if self.settings.device == "cuda" and time.monotonic() < self._gpu_after:
+            # Between batches GPU work collects in the queue; the rest goes on.
+            offered = [c for c in offered if c["name"] not in GPU_PROCESSORS]
+            if not offered:
+                return False
+        job = self.client.claim(offered)
         if job is None:
             return False
         try:
@@ -180,6 +188,7 @@ class Runner:
             self.client.release(job, "coordinator grant has no device mapping")
             return False
         executor = self.executor_factory(env)
+        started = time.monotonic()
         deadline = time.monotonic() + self.settings.max_hold_s
         try:
             gpu_capabilities = [c for c in self.capabilities if c["name"] in GPU_PROCESSORS]
@@ -188,6 +197,8 @@ class Runner:
                 if grant.lost.is_set() or self.stopping.is_set() or time.monotonic() >= deadline:
                     break
                 job = self.client.claim(gpu_capabilities)
+                if job is None:  # caught up; a batch cut short goes on at once
+                    self._gpu_after = started + self.settings.gpu_batch_s
         finally:
             executor.stop()  # free GPU memory first; Unsafe keeps the lease until we exit
             grant.release()

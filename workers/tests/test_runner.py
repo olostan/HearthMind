@@ -217,3 +217,33 @@ def test_the_chosen_model_is_followed_and_dropped(monkeypatch):
     follow_choice({"speech": "../etc"}, defaults)
     assert models.selected("detector") == "detector-rfdetr-nano"
     assert models.selected("speech") == "speech-whisper-small"
+
+
+def test_gpu_work_is_batched_but_cpu_work_is_not():
+    core = Core(b"x", processor="perceive", jobs=1)
+    offered = []
+    handle = core.__call__
+
+    def watching(request):
+        if request.url.path.endswith("/claim"):
+            offered.append({c["name"] for c in json.loads(request.read())["processors"]})
+        return handle(request)
+
+    class Done:
+        def __init__(self, env):
+            pass
+
+        def run(self, *args):
+            return {}
+
+        def stop(self):
+            pass
+
+    client = JobClient("http://core", "secret", transport=httpx.MockTransport(watching),
+                       retry_delay=0)
+    capabilities = [{"name": n, "version": "1", "model_rev": ""} for n in ("probe", "perceive")]
+    runner = Runner(client, Coordinator({"CUDA_VISIBLE_DEVICES": "0"}),
+                    Settings(device="cuda", gpu_batch_s=1800), capabilities, Done)
+    assert runner.cycle()
+    assert not runner.cycle()
+    assert offered == [{"probe", "perceive"}, {"perceive"}, {"probe"}]
