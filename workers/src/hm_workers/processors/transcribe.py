@@ -3,9 +3,9 @@ sounds. The core creates this job only when audio is allowed."""
 
 from __future__ import annotations
 
-import math
 import ctypes
 import importlib.util
+import math
 import os
 from collections import Counter
 from pathlib import Path
