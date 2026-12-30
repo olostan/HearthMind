@@ -32,6 +32,10 @@ def classify(exc: BaseException) -> tuple[str, str]:
     if isinstance(exc, MemoryError) or "out of memory" in str(exc).lower() \
             or "failed to allocate" in str(exc).lower():
         return "resource", "out of memory"
+    # CTranslate2 and ONNX Runtime report GPU trouble as a bare RuntimeError, which
+    # is the machine's condition and not a fault in the clip or the code.
+    if isinstance(exc, RuntimeError) and "cuda" in str(exc).lower():
+        return "resource", "GPU error"
     if isinstance(exc, OSError):
         return "transient", f"{name} errno={exc.errno}"
     return "bug", name
