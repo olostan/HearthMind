@@ -247,3 +247,26 @@ def test_gpu_work_is_batched_but_cpu_work_is_not():
     assert runner.cycle()
     assert not runner.cycle()
     assert offered == [{"probe", "perceive"}, {"perceive"}, {"probe"}]
+
+
+def test_parallel_jobs_share_one_gpu_lease():
+    core = Core(b"x", processor="perceive", jobs=3)
+    together = threading.Barrier(3, timeout=20)
+    stopped = []
+
+    class Meeting:
+        def __init__(self, env):
+            pass
+
+        def run(self, *args):
+            together.wait()  # only passes if all three run at once
+            return {}
+
+        def stop(self):
+            stopped.append(self)
+
+    coordinator = Coordinator({"CUDA_VISIBLE_DEVICES": "0"})
+    runner = make_runner(core, coordinator, Meeting, device="cuda", gpu_parallel=3)
+    assert runner.cycle()
+    assert len(core.actions("complete")) == 3 and len(stopped) == 3
+    assert len(coordinator.acquired) == 1 and coordinator.released == 1

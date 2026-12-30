@@ -27,6 +27,7 @@ uv run pytest && uv run ruff check .
 | `HM_COORDINATOR_OWNER` | `hearthmind` | label shown to other tenants |
 | `HM_GPU_RESOURCE` | `gpu1` | resource to lease when `HM_DEVICE=cuda` |
 | `HM_GPU_WAIT_S` / `HM_MAX_HOLD_S` | 60 / 300 | queue wait; batch budget (not preemptive) |
+| `HM_GPU_PARALLEL` | 1 | jobs side by side under one GPU lease; each needs about 3 GB of RAM and GPU memory. Lower `HM_THREADS` to match |
 | `HM_GPU_BATCH_S` | 0 | start GPU batches at most this often, so models load less; results wait up to this long |
 | `HM_JOB_TIMEOUT_S` | 1800 | child killed after this |
 | `HM_IDLE_S` | 5 | poll interval |

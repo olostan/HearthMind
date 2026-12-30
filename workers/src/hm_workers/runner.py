@@ -32,6 +32,7 @@ class Settings:
     gpu_wait_s: float = 60
     max_hold_s: float = 300
     gpu_batch_s: float = 0  # start GPU batches at most this often; 0: as jobs arrive
+    gpu_parallel: int = 1  # jobs run side by side under one GPU lease
     job_timeout_s: float = 1800
     idle_s: float = 5
     work_dir: str | None = None
@@ -47,6 +48,7 @@ class Settings:
         s.gpu_resource = env.get("HM_GPU_RESOURCE", s.gpu_resource)
         for name in ("gpu_wait_s", "max_hold_s", "gpu_batch_s", "job_timeout_s", "idle_s"):
             setattr(s, name, float(env.get(f"HM_{name.upper()}", getattr(s, name))))
+        s.gpu_parallel = max(1, int(env.get("HM_GPU_PARALLEL", s.gpu_parallel)))
         s.work_dir = env.get("HM_WORK_DIR")
         return s
 
@@ -190,25 +192,46 @@ class Runner:
             grant.release()
             self.client.release(job, "coordinator grant has no device mapping")
             return False
-        executor = self.executor_factory(env)
         self._core_lost = False
         started = time.monotonic()
-        deadline = time.monotonic() + self.settings.max_hold_s
-        try:
-            gpu_capabilities = [c for c in self.capabilities if c["name"] in GPU_PROCESSORS]
-            while job is not None:
-                self._execute(job, executor, grant)
-                # A core that does not answer is not waited for while holding the GPU.
-                if grant.lost.is_set() or self.stopping.is_set() or self._core_lost \
-                        or time.monotonic() >= deadline:
-                    break
-                job = self.client.claim(gpu_capabilities)
-                # Caught up. A batch cut short, or work on hold, goes on at once.
-                if job is None and not self.client.held:
-                    self._gpu_after = started + self.settings.gpu_batch_s
-        finally:
+        deadline = started + self.settings.max_hold_s
+        gpu_capabilities = [c for c in self.capabilities if c["name"] in GPU_PROCESSORS]
+        executors, failures = [], []
+
+        def lane(job: Job | None, first: bool) -> None:
+            """One processor child, taking jobs for as long as the batch lasts."""
+            try:
+                executor = self.executor_factory(env)
+                executors.append(executor)
+                if not first:
+                    job = self.client.claim(gpu_capabilities)
+                while job is not None:
+                    self._execute(job, executor, grant)
+                    # A core that does not answer is not waited for while holding the GPU.
+                    if grant.lost.is_set() or self.stopping.is_set() or self._core_lost \
+                            or failures or time.monotonic() >= deadline:
+                        break
+                    job = self.client.claim(gpu_capabilities)
+                    # Caught up. A batch cut short, or work on hold, goes on at once.
+                    if job is None and not self.client.held:
+                        self._gpu_after = started + self.settings.gpu_batch_s
+            except BaseException as exc:  # raised again once every child has stopped
+                failures.append(exc)
+
+        others = [threading.Thread(target=lane, args=(None, False))
+                  for _ in range(self.settings.gpu_parallel - 1)]
+        for thread in others:
+            thread.start()
+        lane(job, True)
+        for thread in others:
+            thread.join()
+        for executor in executors:
             executor.stop()  # free GPU memory first; Unsafe keeps the lease until we exit
-            grant.release()
+        if any(isinstance(f, Unsafe) for f in failures):
+            raise next(f for f in failures if isinstance(f, Unsafe))
+        grant.release()
+        if failures:
+            raise failures[0]
         return True
 
     def _execute(self, job: Job, executor: Executor, grant: Grant) -> None:
