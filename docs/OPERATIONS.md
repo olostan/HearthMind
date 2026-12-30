@@ -212,6 +212,12 @@ compute: {coordinator: resource-leased, url: "http://127.0.0.1:17420", resources
 model_server: {url: "http://127.0.0.1:8080", trusted: true, describe_preset: qwen4-vision, describe_hours: "01:00-07:00"}
 ```
 
+Descriptions run one at a time by default. To run two, set `describe_parallel: 2`
+under `model_server` and give the same preset `parallel = 2` in the model
+server's preset file (the context size is divided between the slots). Calls that
+overlap share one compute lease for at most `compute.max_hold`; after that the
+lease is released so that others waiting for the GPU get a turn.
+
 The lease only sees users who take it; requests sent straight to the router are
 invisible to it. Descriptions also need the camera's `describe` permission.
 

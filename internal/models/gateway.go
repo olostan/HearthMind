@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -48,10 +49,94 @@ type Gateway struct {
 	Resource string // coordinator resource for the server
 	Compute  compute.Coordinator
 	Client   *http.Client
+	// Share is how long calls that overlap may join one lease. After that no
+	// more join, so the lease ends and others waiting for the GPU get a turn.
+	// Zero gives every call its own lease.
+	Share time.Duration
+
+	mu     sync.Mutex
+	shared *sharedLease
 
 	// unsafe is set when a lease was lost while the server may still be
 	// running our request. Only an operator restart clears it.
 	unsafe atomic.Bool
+}
+
+type sharedLease struct {
+	grant  *compute.Grant
+	end    context.CancelFunc // ends the context the lease was asked for with
+	since  time.Time
+	users  int
+	done   chan struct{} // closed when the lease has been released
+	closed bool
+}
+
+// lease gets the lease for one call and the function that gives it back.
+func (g *Gateway) lease(ctx context.Context, r compute.Request) (context.Context, func(), error) {
+	if g.Share <= 0 {
+		grant, err := g.Compute.Acquire(ctx, r)
+		if err != nil {
+			return nil, nil, err
+		}
+		return grant.Context, grant.Release, nil
+	}
+	for {
+		g.mu.Lock()
+		s := g.shared
+		if s == nil {
+			s = &sharedLease{done: make(chan struct{}), since: time.Now()}
+			g.shared = s
+			g.mu.Unlock()
+			// The lease outlives the caller that asked for it, so only the
+			// wait for it follows the caller's context.
+			own, cancel := context.WithCancel(context.WithoutCancel(ctx))
+			stop := context.AfterFunc(ctx, cancel)
+			r.TTL += g.Share
+			grant, err := g.Compute.Acquire(own, r)
+			stop()
+			g.mu.Lock()
+			defer g.mu.Unlock()
+			if err != nil {
+				cancel()
+				g.shared = nil
+				close(s.done)
+				return nil, nil, err
+			}
+			s.grant, s.end, s.since, s.users = grant, cancel, time.Now(), 1
+			return grant.Context, func() { g.leave(s) }, nil
+		}
+		if s.grant != nil && !s.closed && s.grant.Context.Err() == nil && time.Since(s.since) < g.Share {
+			s.users++
+			g.mu.Unlock()
+			return s.grant.Context, func() { g.leave(s) }, nil
+		}
+		pending := s.grant == nil
+		g.mu.Unlock()
+		// Wait for the lease being asked for, or for the old one to drain.
+		var again <-chan time.Time
+		if pending {
+			again = time.After(100 * time.Millisecond)
+		}
+		select {
+		case <-s.done:
+		case <-again:
+		case <-ctx.Done():
+			return nil, nil, ctx.Err()
+		}
+	}
+}
+
+func (g *Gateway) leave(s *sharedLease) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if s.users--; s.users > 0 {
+		return
+	}
+	s.closed = true
+	s.grant.Release()
+	s.end()
+	g.shared = nil
+	close(s.done)
 }
 
 // Ready checks trust, safety and that the preset exists with the input it needs.
@@ -111,18 +196,20 @@ func (g *Gateway) JSON(ctx context.Context, c Call, out any) (string, error) {
 	if err := g.Ready(ctx, c.Preset, len(c.Images) > 0); err != nil {
 		return "", err
 	}
-	grant, err := g.Compute.Acquire(ctx, compute.Request{
+	if c.Timeout == 0 {
+		c.Timeout = 2 * time.Minute
+	}
+	held, release, err := g.lease(ctx, compute.Request{
 		Resource: g.Resource, Use: c.Preset, Priority: c.Priority, Wait: c.Wait, TTL: c.Timeout,
 	})
 	if err != nil {
 		return "", err
 	}
-	defer grant.Release()
-	if c.Timeout == 0 {
-		c.Timeout = 2 * time.Minute
-	}
-	rctx, cancel := context.WithTimeout(grant.Context, c.Timeout)
+	defer release()
+	// The request follows both the lease and the caller.
+	rctx, cancel := context.WithTimeout(held, c.Timeout)
 	defer cancel()
+	defer context.AfterFunc(ctx, cancel)()
 
 	var user any = c.User
 	if len(c.Images) > 0 {
@@ -156,7 +243,7 @@ func (g *Gateway) JSON(ctx context.Context, c Call, out any) (string, error) {
 	if err := g.do(rctx, http.MethodPost, "/v1/chat/completions", body, &reply); err != nil {
 		// Lease lost mid-request: a client disconnect does not prove that the
 		// server stopped, so refuse further GPU dispatch.
-		if grant.Context.Err() != nil && ctx.Err() == nil {
+		if held.Err() != nil && ctx.Err() == nil {
 			g.unsafe.Store(true)
 		}
 		return "", err

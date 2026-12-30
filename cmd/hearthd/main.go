@@ -561,14 +561,16 @@ func serve(ctx context.Context, c *core.Core) error {
 			}
 		}
 	})
-	every(20*time.Second, "describe", func(ctx context.Context) error {
-		for {
-			did, err := c.DescribeOne(ctx)
-			if err != nil || !did || ctx.Err() != nil {
-				return err
+	for range min(max(c.Cfg.ModelServer.DescribeParallel, 1), 4) {
+		every(20*time.Second, "describe", func(ctx context.Context) error {
+			for {
+				did, err := c.DescribeOne(ctx)
+				if err != nil || !did || ctx.Err() != nil {
+					return err
+				}
 			}
-		}
-	})
+		})
+	}
 	every(20*time.Second, "story", func(ctx context.Context) error {
 		_, err := c.StoryOne(ctx)
 		return err

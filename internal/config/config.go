@@ -61,6 +61,9 @@ type ModelServer struct {
 	// DescribeHours limits descriptions to a daily "HH:MM-HH:MM" window in the
 	// configured timezone, for a model server that people also use. Empty: any time.
 	DescribeHours string `yaml:"describe_hours"`
+	// DescribeParallel is how many clips are described at once. It helps only
+	// if the model server preset serves that many requests side by side.
+	DescribeParallel int `yaml:"describe_parallel"`
 }
 
 type Embedding struct {

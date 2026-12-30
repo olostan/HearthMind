@@ -87,6 +87,9 @@ func New(cfg *config.Config, d *db.DB) (*Core, error) {
 	}
 	c := &Core{DB: d, Cfg: cfg, Files: evidence.New(vols), Compute: coord, Log: slog.Default(), Now: time.Now, Loc: loc}
 	gw := &models.Gateway{URL: cfg.ModelServer.URL, Trusted: cfg.ModelServer.Trusted, Resource: cfg.Compute.Resources["model_server"], Compute: coord}
+	if cfg.ModelServer.DescribeParallel > 1 {
+		gw.Share = cfg.Compute.MaxHold.Std()
+	}
 	if f := cfg.ModelServer.APIKeyFile; f != "" {
 		key, err := os.ReadFile(f)
 		if err != nil {
