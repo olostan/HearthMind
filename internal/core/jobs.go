@@ -114,14 +114,28 @@ func (c *Core) Claim(ctx context.Context, worker string, caps []Capability) (*Jo
 		if err != nil {
 			return err
 		}
+		gpuHeld, err := c.GPUHeldUntil(ctx, t)
+		if err != nil {
+			return err
+		}
 		// A worker offers several processors: the most urgent is served first,
 		// so that a clip is recognised before the next one is looked at.
 		ordered := slices.Clone(caps)
 		slices.SortStableFunc(ordered, func(a, b Capability) int { return priorities[b.Name] - priorities[a.Name] })
 		for _, cp := range ordered {
 			// Held descriptions stay queued; everything else carries on.
-			if cp.Name == "describe" && !held.IsZero() {
+			if cp.Name == "describe" && !held.IsZero() || cp.Name != "probe" && !gpuHeld.IsZero() {
 				continue
+			}
+			if cp.Name == "describe" {
+				var waiting int
+				if err := t.QueryRowContext(ctx, `SELECT count(*) FROM jobs WHERE state IN ('PENDING','RUNNING')
+					AND processor IN ('perceive','identify','transcribe')`).Scan(&waiting); err != nil {
+					return err
+				}
+				if waiting > describeYields {
+					continue
+				}
 			}
 			// Deny before dispatch: the current policy is checked, not the one
 			// that existed when the job was created.

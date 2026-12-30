@@ -90,6 +90,21 @@ func (g *Gateway) Ready(ctx context.Context, preset string, needImages bool) err
 	return fmt.Errorf("%w: preset %q is not offered by the server", ErrUnavailable, preset)
 }
 
+// Unload frees the memory a preset holds on the model server. It takes the lease
+// first, so that nobody's running request is cut off.
+func (g *Gateway) Unload(ctx context.Context, preset string, wait time.Duration) error {
+	if g == nil || g.URL == "" || preset == "" {
+		return nil
+	}
+	grant, err := g.Compute.Acquire(ctx, compute.Request{Resource: g.Resource, Use: "unload", Priority: "low", Wait: wait, TTL: time.Minute})
+	if err != nil {
+		return err
+	}
+	defer grant.Release()
+	var out struct{}
+	return g.do(grant.Context, http.MethodPost, "/models/unload", map[string]any{"model": preset}, &out)
+}
+
 // JSON runs a call and decodes the reply into out, which must be validated by
 // the caller. It returns the model identity the server reported.
 func (g *Gateway) JSON(ctx context.Context, c Call, out any) (string, error) {

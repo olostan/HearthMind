@@ -40,6 +40,7 @@ class Job:
 
 class JobClient:
     def __init__(self, base_url: str, token: str, transport=None, retry_delay: float = 1.0):
+        self.held = False  # the last claim found GPU work on hold
         self.retry_delay = retry_delay
         self.http = httpx.Client(
             base_url=base_url.rstrip("/"), timeout=60, transport=transport,
@@ -72,6 +73,7 @@ class JobClient:
 
     def claim(self, processors: list[dict]) -> Job | None:
         response = self._send("POST", "/internal/v1/jobs/claim", json={"processors": processors})
+        self.held = bool(response.headers.get("x-hearthmind-held"))
         if response.status_code == 204:
             return None
         return Job.parse(response.json()["job"])

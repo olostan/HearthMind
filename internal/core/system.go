@@ -166,7 +166,7 @@ func (c *Core) health(ctx context.Context) (health, error) {
 		return none, err
 	}
 	if !held.IsZero() {
-		alert("processing_held", "info", "Descriptions are paused until "+held.In(c.Loc).Format("2006-01-02 15:04"), c.now())
+		alert("processing_held", "info", "Model work is paused until "+held.In(c.Loc).Format("2006-01-02 15:04"), c.now())
 	}
 	pause, err := c.Pause(ctx)
 	if err != nil {

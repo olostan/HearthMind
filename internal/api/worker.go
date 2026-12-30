@@ -74,6 +74,10 @@ func (s *Server) workerRoutes(mux *http.ServeMux) {
 			return err
 		}
 		if job == nil {
+			// Tells the worker that its queue is waiting, not empty.
+			if until, err := c.GPUHeldUntil(r.Context(), c.DB.Read); err == nil && !until.IsZero() {
+				w.Header().Set("X-HearthMind-Held", "gpu")
+			}
 			w.WriteHeader(http.StatusNoContent)
 			return nil
 		}

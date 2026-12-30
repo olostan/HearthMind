@@ -166,10 +166,20 @@ for unit in "$src"/deploy/systemd/*.service; do
     -e 's|^WantedBy=.*|WantedBy=default.target|' \
     "$unit" >"$units/$name"
 done
+# A second card: HM_GPU_RESOURCE (and anything else that differs) in worker-2.env
+# adds a second worker like the first.
+second=
+if [ -e "$etc/worker-2.env" ]; then
+  second=hearthmind-worker-2.service
+  if [ $dry = 0 ]; then
+    sed -e "s|^EnvironmentFile=-.*/worker.env$|&\nEnvironmentFile=$etc/worker-2.env|" \
+      -e 's|^Description=.*|& (second GPU)|' "$units/hearthmind-worker.service" >"$units/$second"
+  fi
+fi
 run systemctl --user daemon-reload
 # The Ring service contacts Ring only after someone signs in and asks for a download.
-run systemctl --user enable hearthd.service hearthmind-embed.service hearthmind-worker.service hearthmind-ring.service
-run systemctl --user restart hearthd.service hearthmind-embed.service hearthmind-worker.service hearthmind-ring.service
+run systemctl --user enable hearthd.service hearthmind-embed.service hearthmind-worker.service hearthmind-ring.service $second
+run systemctl --user restart hearthd.service hearthmind-embed.service hearthmind-worker.service hearthmind-ring.service $second
 
 if [ "$(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null)" != yes ]; then
   echo "note: services stop when you log out; to keep them running: loginctl enable-linger"

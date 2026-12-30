@@ -171,23 +171,12 @@ func run(ctx context.Context, cfgPath string, args []string) error {
 			return err
 		}
 		return os.WriteFile(args[1], append(b, '\n'), 0o600)
-	case args[0] == "pause" && len(args) <= 2:
-		d := 24 * time.Hour
-		if len(args) == 2 {
-			if d, err = time.ParseDuration(args[1]); err != nil {
-				return fmt.Errorf("how long, such as 3h or 90m: %w", err)
-			}
-		}
-		until, err := c.Hold(ctx, d)
-		if err == nil {
-			fmt.Printf("descriptions and daily stories are paused until %s; everything else carries on.\n"+
-				"Work already running finishes first. Run `hearthd resume` to continue sooner.\n", until.In(c.Loc).Format("Mon 2 Jan 15:04"))
-		}
-		return err
+	case args[0] == "pause":
+		return pause(ctx, c, args[1:])
 	case args[0] == "resume":
 		err := c.Unhold(ctx)
 		if err == nil {
-			fmt.Println("descriptions resumed")
+			fmt.Println("model work resumed")
 		}
 		return err
 	case args[0] == "rematch":
@@ -451,6 +440,39 @@ func restore(ctx context.Context, cfg *config.Config, src string) error {
 		return err
 	}
 	return evidence.SyncDir(filepath.Dir(cfg.Database))
+}
+
+// pause holds descriptions, or with "gpu" all accelerator work.
+func pause(ctx context.Context, c *core.Core, args []string) error {
+	gpu := len(args) > 0 && args[0] == "gpu"
+	if gpu {
+		args = args[1:]
+	}
+	d := 24 * time.Hour
+	if len(args) == 1 {
+		var err error
+		if d, err = time.ParseDuration(args[0]); err != nil {
+			return fmt.Errorf("how long, such as 3h or 90m: %w", err)
+		}
+	} else if len(args) > 1 {
+		return errUsage
+	}
+	until, err := c.Hold(ctx, d, gpu)
+	if err != nil {
+		return err
+	}
+	what := "descriptions and daily stories are"
+	if gpu {
+		what = "all GPU work is"
+	}
+	fmt.Printf("%s paused until %s; recordings are still collected.\n"+
+		"Work already running finishes first. Run `hearthd resume` to continue sooner.\n", what, until.In(c.Loc).Format("Mon 2 Jan 2006 15:04"))
+	if gpu {
+		if err := c.Gateway.Unload(ctx, c.Cfg.ModelServer.Describe, 3*time.Minute); err != nil {
+			fmt.Println("the model server may still hold the description model:", err)
+		}
+	}
+	return nil
 }
 
 func serve(ctx context.Context, c *core.Core) error {

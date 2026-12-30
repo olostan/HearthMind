@@ -203,7 +203,8 @@ class Runner:
                         or time.monotonic() >= deadline:
                     break
                 job = self.client.claim(gpu_capabilities)
-                if job is None:  # caught up; a batch cut short goes on at once
+                # Caught up. A batch cut short, or work on hold, goes on at once.
+                if job is None and not self.client.held:
                     self._gpu_after = started + self.settings.gpu_batch_s
         finally:
             executor.stop()  # free GPU memory first; Unsafe keeps the lease until we exit

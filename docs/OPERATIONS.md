@@ -242,11 +242,20 @@ again from the Operations page. When those jobs have finished, run
 
 ## Leaving the GPUs to something else
 
-`hearthd pause` holds video descriptions and daily stories for 24 hours;
-`hearthd pause 3h` for another length. `hearthd resume` ends it early. No restart
-is needed. Recordings are still collected, detection, recognition and transcripts
-carry on, and queued descriptions wait.
+| Command | What waits |
+|---|---|
+| `hearthd pause [3h]` | video descriptions and daily stories |
+| `hearthd pause gpu [3h]` | all GPU work: also detection, recognition and transcripts |
+| `hearthd resume` | ends either pause |
 
-A description already being written finishes first. Questions you ask in the app
-still use the model, and a model server may keep a loaded model in GPU memory.
-This is not the privacy pause, which stops analysis and cancels queued work.
+The default is 24 hours and no restart is needed. Recordings are still collected
+and checked, and queued work is kept. Work already running finishes first, then
+the leases are released. `pause gpu` also unloads the description model from the
+model server. Questions asked in the app still load a model. This is not the
+privacy pause, which stops analysis and cancels queued work.
+
+## Two GPUs
+
+Create `~/.config/hearthmind/worker-2.env` with `HM_GPU_RESOURCE=gpu0` (the other
+card) and install again: a second worker shares the queue. Descriptions need
+every card, so they wait while more than 150 other model jobs are queued.
