@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import queue
+import threading
 from pathlib import Path
 
 import av
@@ -27,6 +29,8 @@ def onnx_session(path: Path):
 
     options = ort.SessionOptions()
     options.intra_op_num_threads = threads()
+    # Idle pool threads that spin take cores from the jobs running beside this one.
+    options.add_session_config_entry("session.intra_op.allow_spinning", "0")
     options.log_severity_level = 3  # errors only: exported graphs carry unused initializers
     providers = ["CPUExecutionProvider"]
     if os.environ.get("HM_DEVICE") == "cuda":
@@ -71,7 +75,9 @@ def open_video(path: Path):
     if not container.streams.video:
         container.close()
         raise BadInput("no video stream")
-    container.streams.video[0].codec_context.thread_type = "AUTO"
+    codec = container.streams.video[0].codec_context
+    codec.thread_type = "AUTO"
+    codec.thread_count = threads()  # libav would otherwise start one per core in every job
     return container
 
 
@@ -95,6 +101,49 @@ def iter_frames(path: Path, sample_fps: float | None, masks: list):
                 yield int(round(ms)), apply_masks(frame.to_ndarray(format="bgr24"), masks)
         except av.FFmpegError as exc:
             raise BadInput(f"corrupt media: {type(exc).__name__}") from None
+
+
+def prefetch(items, size: int = 4):
+    """Produce items on another thread, so that decoding goes on while a model runs."""
+    queued: queue.Queue = queue.Queue(maxsize=size)
+    stop = threading.Event()
+    end = object()
+
+    def put(entry) -> bool:
+        while not stop.is_set():
+            try:
+                queued.put(entry, timeout=0.1)
+                return True
+            except queue.Full:
+                pass
+        return False
+
+    def produce() -> None:
+        try:
+            for item in items:
+                if not put((item, None)):
+                    return
+            put((end, None))
+        except BaseException as exc:  # raised again by the consumer
+            put((end, exc))
+        finally:
+            close = getattr(items, "close", None)
+            if close:
+                close()
+
+    thread = threading.Thread(target=produce, daemon=True)
+    thread.start()
+    try:
+        while True:
+            item, error = queued.get()
+            if error is not None:
+                raise error
+            if item is end:
+                return
+            yield item
+    finally:
+        stop.set()
+        thread.join()
 
 
 def save_jpeg(path: Path, image: np.ndarray, max_width: int = 1280) -> None:

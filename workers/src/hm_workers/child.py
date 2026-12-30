@@ -37,7 +37,19 @@ def classify(exc: BaseException) -> tuple[str, str]:
     return "bug", name
 
 
+def limit_threads() -> None:
+    """OpenCV defaults to a thread per core in every child, and children run side by side."""
+    try:
+        import cv2
+
+        from .processors.common import threads
+    except ImportError:  # a worker without the vision extras
+        return
+    cv2.setNumThreads(threads())
+
+
 def main() -> None:
+    limit_threads()
     ctypes.CDLL(None).prctl(1, signal.SIGKILL)  # die with the parent (PR_SET_PDEATHSIG)
     protocol = os.fdopen(os.dup(1), "w")
     os.dup2(2, 1)  # library chatter must not corrupt the protocol

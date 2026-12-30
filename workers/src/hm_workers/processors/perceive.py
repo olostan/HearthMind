@@ -6,7 +6,7 @@ from collections import Counter
 from pathlib import Path
 
 from . import attention
-from .common import iter_frames, parse_masks, save_jpeg
+from .common import iter_frames, parse_masks, prefetch, save_jpeg
 from .detector import Detector
 from .tracker import Tracker
 
@@ -88,7 +88,7 @@ def run(media: Path, params: dict, out: Path, detect=None) -> dict:
     tracker = Tracker()
     times = []
     aspect = 16 / 9
-    for t_ms, image in iter_frames(media, fps, masks):
+    for t_ms, image in prefetch(iter_frames(media, fps, masks)):
         times.append(t_ms)
         aspect = image.shape[1] / image.shape[0]
         tracker.update(detect(image), t_ms)
@@ -108,6 +108,8 @@ def run(media: Path, params: dict, out: Path, detect=None) -> dict:
                 save_jpeg(out / name, image)
                 keyframes.append({"name": name, "t_ms": t_ms, "reason": plan[t_ms]})
                 artifacts.append({"name": name, "kind": "keyframe", "t_ms": t_ms})
+            if t_ms >= max(plan):
+                break
     result_tracks = []
     for index, t in enumerate(ordered, 1):
         scores = [s for _, _, s in t.boxes]
