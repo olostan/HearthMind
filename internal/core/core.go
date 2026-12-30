@@ -14,6 +14,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -135,10 +136,34 @@ func (c *Core) tx(ctx context.Context, fn func(*sql.Tx) error) error {
 		return err
 	}
 	defer t.Rollback()
+	// Writes are serialised, so a long one stalls workers and the web UI.
+	defer func(start time.Time) {
+		if d := time.Since(start); d > slowWrite {
+			slog.Warn("slow database write", "ms", d.Milliseconds(), "from", callers())
+		}
+	}(time.Now())
 	if err := fn(t); err != nil {
 		return err
 	}
 	return t.Commit()
+}
+
+const slowWrite = time.Second
+
+// callers names the functions that led to the caller's caller, for the log.
+func callers() string {
+	pcs := make([]uintptr, 8)
+	frames := runtime.CallersFrames(pcs[:runtime.Callers(3, pcs)])
+	var names []string
+	for {
+		f, more := frames.Next()
+		if strings.Contains(f.Function, "HearthMind") {
+			names = append(names, f.Function[strings.LastIndex(f.Function, "/")+1:])
+		}
+		if !more || len(names) == 3 {
+			return strings.Join(names, " < ")
+		}
+	}
 }
 
 func exec(ctx context.Context, x q, query string, args ...any) error {
