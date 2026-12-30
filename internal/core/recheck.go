@@ -72,6 +72,11 @@ func (c *Core) RecheckPending(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	if samples, err := enrolled(ctx, c.DB.Read); err == nil {
+		c.trainNow(samples)
+	} else {
+		return false, err
+	}
 	for start := 0; start < len(ids); start += recheckStep {
 		if err := ctx.Err(); err != nil {
 			return false, err

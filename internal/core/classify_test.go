@@ -5,6 +5,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"testing"
+	"time"
 )
 
 // samplesFor scatters unit vectors around one direction per person.
@@ -66,5 +67,33 @@ func TestClassifierStaysSilentWithTooFewLabels(t *testing.T) {
 	}
 	if trainClassifier(append(one, samplesFor(r, "b", 1, 40)...), "other", nil) != nil {
 		t.Error("used vectors of another model revision")
+	}
+}
+
+func TestServiceRetrainsInTheBackground(t *testing.T) {
+	r := rand.New(rand.NewPCG(3, 4))
+	samples := append(samplesFor(r, "a", 0, 20), samplesFor(r, "b", 1, 20)...)
+	c := &Core{Deferred: true}
+	first := c.classifierFor(samples, "r")
+	if first == nil {
+		t.Fatal("the first model must be trained at once")
+	}
+	c.trainedAt["r"] = time.Time{}
+	more := append(samples, samplesFor(r, "c", 2, 20)...)
+	if got := c.classifierFor(more, "r"); got != first {
+		t.Fatal("the caller waited for retraining")
+	}
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		c.trainMu.Lock()
+		m := c.trained["r"]
+		c.trainMu.Unlock()
+		if len(m.classes) == 3 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("never retrained")
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }

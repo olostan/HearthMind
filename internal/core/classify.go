@@ -36,6 +36,25 @@ type classifier struct {
 // samples of one model revision. It returns nil unless at least two people have
 // enough of them. The same samples give the same classifier.
 func trainClassifier(samples []sample, rev string, previous *classifier) *classifier {
+	set := prepareTraining(samples, rev)
+	switch {
+	case set == nil:
+		return nil
+	case previous != nil && previous.key == set.key:
+		return previous
+	}
+	return set.fit()
+}
+
+// trainingSet is what a classifier is fitted to; key tells two apart.
+type trainingSet struct {
+	x       [][]float32
+	y       []int
+	classes []string
+	key     uint64
+}
+
+func prepareTraining(samples []sample, rev string) *trainingSet {
 	by := map[string][]sample{}
 	for _, s := range samples {
 		if s.kind == "body" && s.rev == rev && s.entityKind != "pet" {
@@ -72,11 +91,11 @@ func trainClassifier(samples []sample, rev string, previous *classifier) *classi
 			_, _ = io.WriteString(h, id+s.track)
 		}
 	}
-	key := h.Sum64()
-	if previous != nil && previous.key == key {
-		return previous
-	}
+	return &trainingSet{x, y, classes, h.Sum64()}
+}
 
+func (s *trainingSet) fit() *classifier {
+	x, y, classes, key := s.x, s.y, s.classes, s.key
 	n, d, k := len(x), len(x[0]), len(classes)
 	m := &classifier{key: key, classes: classes, mean: make([]float64, d), b: make([]float64, k), w: make([][]float64, k)}
 	for _, row := range x {

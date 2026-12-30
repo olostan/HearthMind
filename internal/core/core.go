@@ -68,8 +68,10 @@ type Core struct {
 	doubtKey uint64 // of the labels the doubts were found in
 	doubts   []ReviewItem
 
-	trainMu sync.Mutex
-	trained map[string]*classifier // by model revision; rebuilt when samples change
+	trainMu   sync.Mutex
+	trained   map[string]*classifier // by model revision; rebuilt when samples change
+	trainedAt map[string]time.Time
+	training  map[string]bool
 }
 
 // New wires the core from configuration. The database must be migrated.

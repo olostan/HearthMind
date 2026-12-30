@@ -10,6 +10,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 )
 
 type Entity struct {
@@ -244,8 +245,14 @@ func (c *Core) matchAgainst(ctx context.Context, t q, trackID string, samples []
 						delete(best, key)
 					}
 				}
+				// The model may be older than the samples: nobody who has
+				// since been forgotten or renamed away may come back.
+				present := map[string]bool{}
+				for _, s := range samples {
+					present[s.entity] = true
+				}
 				for i, id := range m.classes {
-					if !rejected[id] {
+					if !rejected[id] && present[id] {
 						best[id+"/body"] = cand{id, "body", p[i]}
 					}
 				}
@@ -736,17 +743,70 @@ func (c *Core) forget(ctx context.Context, actor, entityID string) error {
 	})
 }
 
-// classifierFor returns the classifier for the current samples of one model
-// revision, training it again only when they changed.
+// retrainEvery spaces out background retraining while labels keep arriving.
+const retrainEvery = time.Minute
+
+// classifierFor returns the classifier for one model revision. Training takes
+// seconds and most callers hold the database write lock, so a running service
+// trains in the background and uses the previous model meanwhile.
 func (c *Core) classifierFor(samples []sample, rev string) *classifier {
+	set := prepareTraining(samples, rev)
+	if set == nil {
+		return nil
+	}
 	c.trainMu.Lock()
 	defer c.trainMu.Unlock()
 	// One per revision: while clips are being identified again, vectors of the
 	// old and the new model take turns.
-	m := trainClassifier(samples, rev, c.trained[rev])
-	if c.trained == nil {
-		c.trained = map[string]*classifier{}
+	m := c.trained[rev]
+	switch {
+	case m != nil && m.key == set.key:
+	case m == nil || !c.Deferred:
+		m = set.fit()
+		c.keepClassifier(rev, m)
+	case !c.training[rev] && time.Since(c.trainedAt[rev]) >= retrainEvery:
+		c.training[rev] = true
+		go func() {
+			next := set.fit()
+			c.trainMu.Lock()
+			defer c.trainMu.Unlock()
+			c.keepClassifier(rev, next)
+			c.training[rev] = false
+		}()
 	}
-	c.trained[rev] = m
 	return m
+}
+
+// keepClassifier stores a trained model; the caller holds trainMu.
+func (c *Core) keepClassifier(rev string, m *classifier) {
+	if c.trained == nil {
+		c.trained, c.trainedAt, c.training = map[string]*classifier{}, map[string]time.Time{}, map[string]bool{}
+	}
+	c.trained[rev], c.trainedAt[rev] = m, time.Now()
+}
+
+// trainNow brings the classifiers up to date outside any transaction, for after
+// a correction: the sightings looked at next should see its effect.
+func (c *Core) trainNow(samples []sample) {
+	done := map[string]bool{}
+	for _, s := range samples {
+		if s.kind != "body" || done[s.rev] {
+			continue
+		}
+		done[s.rev] = true
+		set := prepareTraining(samples, s.rev)
+		if set == nil {
+			continue
+		}
+		c.trainMu.Lock()
+		current := c.trained[s.rev]
+		c.trainMu.Unlock()
+		if current != nil && current.key == set.key {
+			continue
+		}
+		m := set.fit()
+		c.trainMu.Lock()
+		c.keepClassifier(s.rev, m)
+		c.trainMu.Unlock()
+	}
 }
