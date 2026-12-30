@@ -40,6 +40,10 @@ func invalid(format string, a ...any) error {
 }
 
 type Core struct {
+	// Deferred is set by a running server: earlier sightings are looked at again
+	// in the background (RecheckPending) instead of inside the request.
+	Deferred bool
+
 	DB       *db.DB
 	Cfg      *config.Config
 	Files    *evidence.Store

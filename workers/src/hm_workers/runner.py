@@ -70,6 +70,7 @@ class Heartbeat:
     def __init__(self, client: JobClient, job: Job):
         self.client, self.job = client, job
         self.stale = threading.Event()
+        self.gave_up = False  # stale because the core stopped answering
         self._done = threading.Event()
         self._thread = threading.Thread(target=self._run, daemon=True)
 
@@ -84,6 +85,7 @@ class Heartbeat:
                 return
             except (CoreUnavailable, Rejected):
                 if time.monotonic() - last_ok > lease:  # our lease has certainly expired
+                    self.gave_up = True
                     self.stale.set()
                     return
 
@@ -119,6 +121,7 @@ class Runner:
         self.unsafe = False
         self._cpu_executor = None
         self._gpu_after = float("-inf")
+        self._core_lost = False
         self._choice: dict[str, str] = {}
         self._asked = float("-inf")
         self._initial = {r: os.environ.get(f"HM_{r.upper()}_MODEL") for r in ("detector", "speech")}
@@ -188,13 +191,16 @@ class Runner:
             self.client.release(job, "coordinator grant has no device mapping")
             return False
         executor = self.executor_factory(env)
+        self._core_lost = False
         started = time.monotonic()
         deadline = time.monotonic() + self.settings.max_hold_s
         try:
             gpu_capabilities = [c for c in self.capabilities if c["name"] in GPU_PROCESSORS]
             while job is not None:
                 self._execute(job, executor, grant)
-                if grant.lost.is_set() or self.stopping.is_set() or time.monotonic() >= deadline:
+                # A core that does not answer is not waited for while holding the GPU.
+                if grant.lost.is_set() or self.stopping.is_set() or self._core_lost \
+                        or time.monotonic() >= deadline:
                     break
                 job = self.client.claim(gpu_capabilities)
                 if job is None:  # caught up; a batch cut short goes on at once
@@ -231,6 +237,7 @@ class Runner:
                     self.client.complete(job, result)
                 log.info("job %s %s done", job.id, job.processor)
             except Stale:
+                self._core_lost = self._core_lost or beat.gave_up
                 log.info("job %s superseded; result discarded", job.id)
             except Cancelled:
                 if grant.lost.is_set():
@@ -245,6 +252,7 @@ class Runner:
             except Rejected:
                 self._fail(job, "bug", "result rejected by core")
             except CoreUnavailable:
+                self._core_lost = True
                 log.warning("job %s: core unavailable; the job lease will expire", job.id)
             except OSError as exc:
                 self._fail(job, "transient", f"OSError errno={exc.errno}")

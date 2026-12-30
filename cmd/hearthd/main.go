@@ -454,6 +454,7 @@ func restore(ctx context.Context, cfg *config.Config, src string) error {
 }
 
 func serve(ctx context.Context, c *core.Core) error {
+	c.Deferred = true
 	// Deletions recorded outside the database apply before anything is served.
 	if err := c.ReplayRevocations(ctx); err != nil {
 		return fmt.Errorf("replaying deletions: %w", err)
@@ -526,6 +527,10 @@ func serve(ctx context.Context, c *core.Core) error {
 		return errors.Join(err, c.IngestScans(ctx))
 	})
 	every(30*time.Second, "housekeeping", c.Housekeeping)
+	every(10*time.Second, "recheck", func(ctx context.Context) error {
+		_, err := c.RecheckPending(ctx)
+		return err
+	})
 	every(10*time.Second, "embeddings", func(ctx context.Context) error {
 		for {
 			n, err := c.EmbedPending(ctx)

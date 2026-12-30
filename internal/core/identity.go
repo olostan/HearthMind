@@ -123,6 +123,9 @@ func enrolled(ctx context.Context, t q) ([]sample, error) {
 // recheck re-evaluates tracks of clips started in [from, to] that were seen in
 // the last week. Faces go first, so that they can carry the rest.
 func (c *Core) recheck(ctx context.Context, t q, from, to int64) error {
+	if c.Deferred {
+		return c.queueRecheck(ctx, t, lookAgain{from, to, true})
+	}
 	return c.recheckSeen(ctx, t, c.now()-7*86_400_000, from, to)
 }
 
@@ -419,7 +422,14 @@ func (c *Core) applyIdentify(ctx context.Context, t q, l leased, runID string, r
 			c.now(), id); err != nil {
 			return err
 		}
-		if err := c.match(ctx, t, id); err != nil {
+	}
+	// Loaded once for the whole clip, after all of its labels were learned.
+	samples, err := enrolled(ctx, t)
+	if err != nil {
+		return err
+	}
+	for id := range tracks {
+		if err := c.matchAgainst(ctx, t, id, samples); err != nil {
 			return err
 		}
 	}
@@ -435,6 +445,10 @@ func (c *Core) applyIdentify(ctx context.Context, t q, l leased, runID string, r
 		return nil
 	}
 	window := int64(c.Cfg.Identity.BodyHours * 3_600_000)
+	if c.Deferred {
+		// A face seen nearby can only add a name where there is none yet.
+		return c.queueRecheck(ctx, t, lookAgain{at - window, at + window, false})
+	}
 	return c.recheck(ctx, t, at-window, at+window)
 }
 
