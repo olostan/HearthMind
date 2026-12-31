@@ -7,13 +7,13 @@
 ## Context
 
 Recognition compared each sighting with the single most similar labelled one,
-using DINOv2-small, and only within six hours. The household labelled about 800
-sightings and still saw obvious misses.
+using DINOv2-small, and only within six hours. Even with many labelled
+sightings, obvious misses remained.
 
 ## Measurement
 
-Four adults and children, held-out sightings (whole ten-minute moments held out,
-so near-identical frames never sit on both sides). "Named" is the share that can
+Measured on held-out sightings (whole ten-minute moments held out, so
+near-identical frames never sit on both sides). "Named" is the share that can
 be named at 95% precision.
 
 | Method | Correct | Named |

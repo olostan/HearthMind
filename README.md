@@ -185,4 +185,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution workflow.
 
 ## License
 
-A project license has not yet been selected. Do not assume permission beyond GitHub's default repository terms until a license is added.
+HearthMind is licensed under the [Apache License 2.0](LICENSE). Model weights are downloaded separately and keep their own licences; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

@@ -1,9 +1,10 @@
 # Release 1 progress
 
 Status of the implementation against [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
-**Release 1 is not complete and not ready for release review.** Everything below
-was exercised on synthetic or public test data only; no household data, camera
-or microphone has been used.
+**Release 1 is not complete and not ready for release review.** The checkpoint
+table records what was shown with synthetic or public test data. The system has
+since been installed and run on real recordings with the owner's approval; that
+use is not yet reflected in the table and is not a formal evaluation.
 
 ## Checkpoints
 
@@ -82,7 +83,7 @@ scale (search compares them exactly), slow disks, long-running readers.
 ## Open owner decisions and approvals
 
 - P1 to P6 (privacy defaults, export access, server trust, retention and backup,
-  licence, notification thresholds).
+  notification thresholds).
 - Acceptance of the Proposed ADRs.
 - Approval before real camera ingestion, identity or audio processing.
 - Licence review of model weights and of the GPL x264 inside PyAV wheels before

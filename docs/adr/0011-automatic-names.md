@@ -19,7 +19,7 @@ and switched off by configuration (I-5: only high confidence names a person).
 
 ## Consequences
 
-Some wrong names will be used until somebody corrects them. On this
-installation's labels, matching across clips of the same hours was right about
-99% of the time at these bars; that is one household over two days, not an
-evaluation, and clothes shared or swapped between children would defeat it.
+Some wrong names will be used until somebody corrects them. In an informal
+check on a small labelled sample, matching across clips of the same hours was
+right about 99% of the time at these bars; that is not an evaluation, and
+clothes shared or swapped between people would defeat it.
