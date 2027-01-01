@@ -14,6 +14,10 @@ The first practical deployment target is a modest always-on Linux mini-PC (6C/12
 
 A proposed Release 1 [implementation plan](docs/IMPLEMENTATION_PLAN.md) widens the first release beyond the v0.1 boundary described below. It takes effect when [ADR-0006](docs/adr/0006-release-1-scope.md) is accepted; its proposed [contracts](docs/INDEX.md) and native (non-Compose) deployment do not override the current documents until then.
 
+A Release 1 implementation is in progress on top of that plan and is not yet
+ready for use: see [progress](docs/RELEASE_1_PROGRESS.md) and the
+[operations guide](docs/OPERATIONS.md).
+
 ## Long-term product goal
 
 The long-term HearthMind product should:
@@ -181,4 +185,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution workflow.
 
 ## License
 
-A project license has not yet been selected. Do not assume permission beyond GitHub's default repository terms until a license is added.
+HearthMind is licensed under the [Apache License 2.0](LICENSE). Model weights are downloaded separately and keep their own licences; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

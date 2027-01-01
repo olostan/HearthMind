@@ -1,0 +1,31 @@
+# HearthMind boot configuration. Unknown keys are rejected.
+# Household policy (cameras, permissions, pause) lives in the database.
+listen: 127.0.0.1:8490          # non-loopback requires tls_cert and tls_key
+timezone: UTC                   # set to your IANA zone, e.g. Europe/London
+web_dir: /usr/local/lib/hearthmind/web
+data_dir: /var/lib/hearthmind
+spool_dir: /var/lib/hearthmind-spool
+# volumes:                      # default: one "hot" volume under data_dir
+#   - {name: hot, path: /var/lib/hearthmind/volumes/hot}
+#   - {name: archive, path: /mnt/archive/hearthmind}
+# export_dir: /srv/hearthmind-export
+# backup:                       # see docs/OPERATIONS.md; always encrypted
+#   dir: /mnt/backup/hearthmind # a different disk
+#   recipients: ["age1..."]
+#   include_evidence: true
+# push:                         # wake-ups with no content to browser push services
+#   enabled: false
+#   contact: mailto:you@example.com
+# cloud:                        # question routing only; also needs the in-app switch
+#   url: https://api.example.com
+#   model: ""
+#   api_key_file: /etc/hearthmind/cloud.key
+# compute:
+#   coordinator: resource-leased
+#   url: http://127.0.0.1:17420
+#   resources: {model_server: llm}
+# model_server:                 # off until you enrol a local server as trusted
+#   url: http://127.0.0.1:8080
+#   trusted: false
+#   chat_preset: ""
+#   describe_preset: ""         # needs a vision-capable preset

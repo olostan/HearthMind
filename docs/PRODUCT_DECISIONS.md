@@ -22,12 +22,13 @@ These are product inputs to [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Ar
 | D13 | Deployment | A maintained setup script now; Docker may be added later | [ADR-0008](adr/0008-native-deployment.md) |
 | D14 | Shared host | Other projects use the GPUs and `llama.cpp`; integrate optionally with `resource-leased` | [ADR-0009](adr/0009-optional-shared-compute-coordination.md), NFR-16 |
 | D15 | Database | **SQLite as the only database backend** (supersedes the PostgreSQL proposal) | [ADR-0002](adr/0002-languages-and-process-architecture.md), validation gate |
+| D16 | Project licence | **Apache-2.0** (2026-12-30); model weights and third-party code keep their own licences | [LICENSE](../LICENSE), [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) |
 
 Details of a particular home (hardware, cameras, disks) do not belong in this public repository. Keep them in the git-ignored `HOUSEHOLD.local.md`.
 
 ## Architectural recommendations (proposed, not owner decisions)
 
-Contracts in [contracts/](contracts/) and ADRs 0002–0009 record recommendations from the architecture review. D1–D15 are the owner's decisions.
+Contracts in [contracts/](contracts/) and ADRs 0002–0009 record recommendations from the architecture review. D1–D16 are the owner's decisions.
 
 ## Pending owner decisions
 
@@ -39,7 +40,7 @@ Work that depends on one of these is **BLOCKED FOR OWNER DECISION**; code may be
 | P2 | External folder access | Nothing shared until cameras and data classes are chosen | Folder sharing |
 | P3 | Cloud consent granularity; whether an existing shared server is trusted for sensitive text or images | Narrow, visible grants; shared server untrusted until enrolled | Cloud dispatch; shared-server use on real data |
 | P4 | Retention and quota per class, archive drive, evidence backup or accepted loss, RPO/RTO | Keep originals, warn, never auto-delete; single-disk risk stated | First real clip; eviction |
-| P5 | Ring use on own account (experimental); project licence (A7/Q21); redistribution of models and third-party code | Accept only after review; Apache-2.0 | Real downloads; distributing the software |
+| P5 | Ring use on own account (experimental); redistribution of models and third-party code | Accept only after review | Real downloads; distributing the software |
 | P6 | Digest content and time, quality thresholds, default models | Set after first measurements | Digest, model promotion |
 
 ## Assumptions not yet confirmed
@@ -54,7 +55,7 @@ The plan uses these defaults. Changing one is cheap before the related work pack
 | A4 | Unknown-visitor face embeddings are deleted after 72 hours | Privacy |
 | A5 | Default retention until an archive disk is added: keep all originals, warn at 80 % of quota, never delete without the owner enabling an eviction policy | Disk |
 | A6 | UI ships in English and Ukrainian | Web work |
-| A7 | Project license is Apache-2.0 | Dependency choices |
+| A7 | Project license is Apache-2.0 (confirmed, D16) | Dependency choices |
 
 ## Open for the next round
 

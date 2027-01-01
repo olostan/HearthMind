@@ -1,0 +1,1 @@
+{"schema":1,"provider":"ring","namespace":"0a1b2c3d","camera_ref":"1001","scanned_at":"2026-01-01T13:00:00.000Z","window_from":"2025-12-31T12:00:00.000Z","window_to":"2026-01-01T13:00:00.000Z","completed":true,"error":null,"events":[{"event_id":"7000","start":"2026-01-01T12:00:00.000Z","kind":"motion","state":"ready"}]}

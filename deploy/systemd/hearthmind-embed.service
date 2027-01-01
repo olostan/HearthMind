@@ -1,0 +1,26 @@
+[Unit]
+Description=HearthMind local embedding service
+
+[Service]
+User=hm-worker
+Environment=HM_MODEL_DIR=/var/lib/hearthmind-models
+Environment=HM_MODEL_LOCK=/usr/local/lib/hearthmind/src/workers/models.lock.json
+ExecStart=/usr/local/lib/hearthmind/venv-workers/bin/hm-embed-server
+Nice=10
+IPAddressDeny=any
+IPAddressAllow=localhost
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

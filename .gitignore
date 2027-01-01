@@ -7,9 +7,9 @@
 
 # Private household data
 *.local.md
-data/
-evidence/
-private/
+/data/
+/evidence/
+/private/
 golden-private/
 *.mp4
 *.mov
@@ -18,7 +18,7 @@ golden-private/
 *.flac
 
 # Models / large artifacts
-models/
+/models/
 *.gguf
 *.safetensors
 *.onnx
@@ -26,7 +26,7 @@ models/
 *.pth
 
 # Go
-bin/
+/bin/
 coverage.out
 *.test
 
@@ -52,6 +52,7 @@ coverage/
 *.swp
 
 # Runtime
-tmp/
-cache/
-logs/
+/tmp/
+/cache/
+/logs/
+/build/

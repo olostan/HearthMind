@@ -1,0 +1,1 @@
+{"job":{"id":"00000000-0000-0000-0000-000000000002","generation":1,"processor":"perceive","version":"1","model_rev":"detector-rfdetr-nano@eae21cee0687","asset_id":"00000000-0000-0000-0000-000000000003","lease_seconds":60,"params":{"masks":[[[0.1,0.1],[0.4,0.1],[0.4,0.5]]]},"inputs":[]}}
