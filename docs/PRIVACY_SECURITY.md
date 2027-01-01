@@ -1,5 +1,7 @@
 # Privacy and Security Architecture
 
+> **Proposed Release 1 profile (not yet accepted):** [POLICY_AND_DELETION](contracts/POLICY_AND_DELETION.md) is stricter and applies to Release 1: the §4–§5 examples that allow frames or anonymised crops to reach a cloud provider are superseded (text only, [ADR-0007](adr/0007-local-models-and-text-only-cloud.md)).
+
 ## 1. Threat model
 
 HearthMind may contain:

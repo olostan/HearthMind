@@ -12,6 +12,8 @@ HearthMind is currently in the **architecture and foundation** phase. The reposi
 
 The first practical deployment target is a modest always-on Linux mini-PC (6C/12T x86 CPU, 16–32 GB RAM, integrated GPU, NVMe storage). Real-time processing is explicitly *not* a requirement. HearthMind prefers correctness, temporal richness, evidence, privacy, and recoverability over low latency.
 
+A proposed Release 1 [implementation plan](docs/IMPLEMENTATION_PLAN.md) widens the first release beyond the v0.1 boundary described below. It takes effect when [ADR-0006](docs/adr/0006-release-1-scope.md) is accepted; its proposed [contracts](docs/INDEX.md) and native (non-Compose) deployment do not override the current documents until then.
+
 ## Long-term product goal
 
 The long-term HearthMind product should:
@@ -138,7 +140,7 @@ The current design preference is:
 
 - **Go** for core API, scheduler, durable domain logic, world-model projection, ingestion coordination, and storage.
 - **Python** for CV/ML workers, VLM adapters, face recognition, audio processing, evaluation, and training.
-- **PostgreSQL** as the initial system of record and durable work queue.
+- **SQLite** (embedded) as the system of record and durable work queue.
 - **Filesystem/object-style local storage** for immutable video/audio evidence.
 - **Docker Compose** for the first single-box deployment.
 - **TypeScript** for the family-facing web application.

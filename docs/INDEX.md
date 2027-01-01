@@ -10,6 +10,26 @@
 6. [Domain Model](DOMAIN_MODEL.md)
 7. [v0.1 Technical Specification](TECHNICAL_SPEC_V0_1.md)
 
+## Release 1 planning (proposed)
+
+- [Implementation Plan](IMPLEMENTATION_PLAN.md)
+- [Project Analysis](ANALYSIS.md)
+- [Product Decisions](PRODUCT_DECISIONS.md)
+- [Missing Ideas](FEATURE_IDEAS.md)
+
+### Proposed contracts (all Proposed)
+
+- [Source ingest](contracts/SOURCE_INGEST.md)
+- [Evidence lifecycle](contracts/EVIDENCE_LIFECYCLE.md)
+- [Policy and deletion](contracts/POLICY_AND_DELETION.md)
+- [Jobs and compute](contracts/JOB_AND_COMPUTE.md)
+- [Semantic revisions](contracts/SEMANTIC_REVISIONS.md)
+- [Observability and Ask](contracts/OBSERVABILITY_AND_ASK.md)
+
+Database: SQLite only, by owner direction ([ADR-0002](adr/0002-languages-and-process-architecture.md#database-sqlite-owner-direction-2026-12-24)). PostgreSQL wording in earlier revisions is replaced; authority order and invariants are unchanged.
+
+Pending owner decisions: [PRODUCT_DECISIONS.md](PRODUCT_DECISIONS.md#pending-owner-decisions). Until the ADRs are accepted, the older documents remain authoritative.
+
 ## Semantics and contracts
 
 - [Glossary](GLOSSARY.md)

@@ -1,5 +1,7 @@
 # Roadmap
 
+> **Proposed Release 1 profile (not yet accepted):** checkpoints C0–C8 in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) replace the M0–M8 ordering for Release 1 ([ADR-0006](adr/0006-release-1-scope.md)); M9–M10 remain later work.
+
 Milestones are capability milestones, not calendar commitments.
 
 ## Cross-cutting gates for every milestone
@@ -20,7 +22,7 @@ Establish the authoritative core that later intelligence layers can trust.
 
 Deliver:
 - repository/docs;
-- PostgreSQL schema;
+- SQLite schema;
 - migrations;
 - evidence storage;
 - operator-visible storage/retention controls or documented manual retention procedure;

@@ -156,6 +156,10 @@ The first useful deployment must run on approximately:
 - integrated GPU optional/useful;
 - NVMe storage.
 
+*Proposed Release 1 profile:* this remains the CPU/degraded baseline (archive, timeline, structured and lexical search, corrections). A two-12-GB-GPU host is an additional performance profile ([plan](IMPLEMENTATION_PLAN.md)), not a replacement of this requirement.
+
+*Owner direction:* persistence is embedded SQLite on local SSD/NVMe; no database server is required ([ADR-0002](adr/0002-languages-and-process-architecture.md)).
+
 ### NFR-6 Graceful degradation
 Unavailable high-level models must not prevent ingestion, evidence retention, tracking, and later retry.
 
@@ -196,6 +200,15 @@ A derived inference must record:
 
 ### NFR-15 Cost awareness
 Cloud inference and compute-heavy reprocessing should be measurable and policy-controllable.
+
+### NFR-16 Cooperative shared compute (optional)
+*Proposed, pending acceptance of [ADR-0009](adr/0009-optional-shared-compute-coordination.md).*
+
+The host may be shared with other projects using the same GPUs and model server. The system shall:
+- optionally coordinate GPU and model-server use through a lease service, first [resource-leased](https://github.com/olostan/resource-leased);
+- work unchanged without it on a dedicated host;
+- treat a busy resource as a delay, not a failure, and keep GPU-independent features available;
+- support using an already running model server that it does not manage.
 
 ## 4. Explicit early non-goals
 

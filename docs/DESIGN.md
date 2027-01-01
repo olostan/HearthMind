@@ -1,5 +1,7 @@
 # HearthMind Product and System Design
 
+> **Proposed Release 1 profile (not yet accepted):** see [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) and [contracts/](contracts/). Under it, privacy controls, coverage semantics and typed claims refine §§7–10 and §14.
+
 ## 1. Vision
 
 HearthMind is a local-first family intelligence platform that converts fragmented household observations into an evolving, evidence-backed temporal world model.
@@ -246,7 +248,7 @@ Training pipeline:
 Initial:
 ```text
 single home core
-  ├─ PostgreSQL
+  ├─ SQLite (embedded)
   ├─ evidence storage
   ├─ scheduler
   ├─ perception

@@ -24,7 +24,7 @@ Rules:
 - preserve uncertainty;
 - keep jobs retry-safe/idempotent;
 - do not introduce vendor-specific semantics into domain models;
-- prefer PostgreSQL and existing infrastructure;
+- use embedded SQLite (the only database backend) and existing infrastructure;
 - prefer deterministic logic over LLM use;
 - do not add cloud requirements;
 - write an ADR for architecture changes.

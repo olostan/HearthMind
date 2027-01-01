@@ -1,5 +1,7 @@
 # Domain Model
 
+> **Proposed Release 1 profile (not yet accepted):** additions are listed in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) §3; lineage and §8 deletion semantics are specified in [SEMANTIC_REVISIONS](contracts/SEMANTIC_REVISIONS.md) and [POLICY_AND_DELETION](contracts/POLICY_AND_DELETION.md).
+
 ## 1. Design goals
 
 The domain model must:
